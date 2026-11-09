@@ -14,9 +14,9 @@
                 "dipperSeparation": "hidden",
                 "tankSetup": "empty",
                 "maxFrequency": "99",
-                "maxAmplitude": "15",
+                "maxAmplitude": "25",
                 "maxBrightness": "100",
-                "defaultAmplitude": "10"
+                "defaultAmplitude": "15"
              }
     }
 }

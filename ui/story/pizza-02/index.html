@@ -171,7 +171,7 @@ const CLUES = {
   c9b:      { t: "Clause 9(b) (FridgeCo warranty)", b: "“This warranty does not cover failure caused by servicing by anyone other than an authorised agent.”" },
   bulletin: { t: "FridgeCo service bulletin + serial plate", b: "INTERNAL. Issued: FEBRUARY.\nFC-1 compressors, serials 21B-0400 to 21B-1150: premature valve wear, progressive loss of capacity.\nDistribution: authorised agents only.\n\nYour fridge's serial plate: 21B-0877." },
   corrected:{ t: "Corrected log", b: "Display reads 3.0 °C low.\nTrue temperature above 8 °C since Mon 15:00.\nHigh-risk stock binned." },
-  history:  { t: "Logger history", b: "Average compressor run-time per day:\nJAN 9h  FEB 10h  MAR 13h  APR 15h\nMAY 17h  JUN-DEC 19h" },
+  history:  { t: "Logger history", b: "Average compressor run-time per day:\nJAN 9h  FEB 9h  MAR 13h  APR 15h\nMAY 17h  JUN-DEC 19h" },
   email:    { t: "Leaked FridgeCo email", b: "“Batch 21-B field failures are within tolerance. Deny under 9(b) wherever third-party access is recorded. Do not send the bulletin to franchise accounts.”" }
 };
 
@@ -193,7 +193,7 @@ function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "N
 const WAGES = 2400;
 function money(n) { return (n < 0 ? "-" : "") + "£" + Math.abs(n).toLocaleString("en-GB"); }
 function cash(n, why) { S.cash += n; S.clog.push([n, why]); flash = "BANK " + (n > 0 ? "+" : "") + money(n) + ": " + why; beep(n > 0 ? 760 : 300, 0.06); }
-function costs() { return -S.clog.filter((c) => c[0] < 0 && !c[2]).reduce((a, c) => a + c[0], 0); }
+function costs() { return -S.clog.filter((c) => !c[2]).reduce((a, c) => a + c[0], 0); }
 function integ(n, why) { S.integ += n; S.ilog.push([n, why]); beep(n > 0 ? 880 : 220, 0.08); }
 let flash = "";
 
@@ -771,6 +771,7 @@ const CASES = [
   ["Clause 9(b)", "USA", "In 2022 the consumer regulator made three manufacturers drop warranty terms that were void if anyone else repaired the product."],
   ["The leaked email", "USA", "The owner of a peanut processor shipped products after positive salmonella tests. Nine people died. In 2015 he was sentenced to 28 years in prison."],
   ["Jo's investigation", "England", "In 2017 an undercover TV and newspaper investigation filmed workers at a large poultry plant changing slaughter dates on chicken."],
+  ["Paying from your own savings", "UK", "Between 1999 and 2015, more than 900 operators of branches in a national postal network were prosecuted over cash shortfalls that a faulty accounting system had produced. Many had first paid the shortfalls from their own savings. Most of the convictions were quashed by an Act of Parliament in 2024."],
   ["Desmond", "England", "The council officer in the takeaway case spotted records completed before the checks were done."]
 ];
 function summary() {
@@ -789,7 +790,7 @@ function summary() {
     "Log in front of the inspector: " + (S.records === "honest" ? "admitted it was unreliable" : "vouched for it"),
     "Reporter: " + (S.press === "honest" ? "went on record about the repair" : "kept the repair quiet"),
     "Inspector: " + (S.inspector === "honest" ? "disclosed the repair" : "left out the repair"),
-    "Bank at the end: " + money(S.cash) + "; costs nobody repaid: " + money(costs()) + (S.savings ? "; own savings used for wages: " + money(S.savings) : ""),
+    "Bank at the end: " + money(S.cash) + "; net costs from the fault: " + money(costs()) + (S.savings ? "; own savings used for wages: " + money(S.savings) : ""),
     "Integrity: " + S.integ,
     ...S.ilog.map((x) => "  " + (x[0] > 0 ? "+" : "") + x[0] + "  " + x[1])
   ].join("\n");

@@ -215,12 +215,13 @@ function fresh() {
     grid: START_GRID.slice(), monChoice: null, monMoves: 0, monSeconds: 0,
     prep: null, scramMoves: 0, records: null, press: null, inspector: null,
     tempErrors: 0, evErrors: 0, ending: null,
-    fakelog: null, spec: null, check: null, specErrors: 0, helpline: null, statement: null, cash: 3400, clog: [], savings: 0, grid2: HIRED_START.slice(), hiredMoves: 0
+    fakelog: null, spec: null, check: null, specErrors: 0, helpline: null, statement: null, marco: null, cash: 3400, clog: [], savings: 0, grid2: HIRED_START.slice(), hiredMoves: 0
   };
 }
 let S = fresh();
 function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
 const WAGES = 2400;
+const wagesDue = () => WAGES - (S.marco === "agreed" ? 280 : 0);
 const tx = (v) => (typeof v === "function" ? v() : v);
 function expose(amt, why, st, tag) { S.exp.push({ amt, why, st, tag: tag || "" }); if (st !== "hidden") { flash = (flash ? flash + "  " : "") + "EXPOSURE +" + amt + (st === "out" ? " (OUT): " : " (BURIED): ") + why; beep(250, 0.07); } }
 function manifest(...tags) { S.exp.forEach((x) => { if (tags.includes(x.tag) && x.st === "latent") { x.st = "out"; flash = (flash ? flash + "  " : "") + "EXPOSED: " + x.why; } }); }
@@ -247,10 +248,9 @@ function franchiseOutcome() {
 }
 function recovery() { return S.report ? 310 + (S.statement && S.statement.startsWith("signed") ? 0 : 420) : 0; }
 function payWages() {
-  const short = Math.max(0, WAGES - S.cash);
   if (S.payday === "late") { S.clog.push([0, "Wages delayed to Monday", true]); S.wagesOwed = WAGES; return; }
   let pay = WAGES;
-  if (S.payday === "dock") { pay -= 280; S.clog.push([0, "£280 deducted from Marco's wages", true]); }
+  if (S.payday === "dock" || S.marco === "agreed") { pay -= 280; S.clog.push([0, S.marco === "agreed" ? "£280 repaid by Marco, deducted with his written agreement" : "£280 deducted from Marco's wages", true]); }
   S.cash -= pay; S.clog.push([-pay, "Wages", true]);
   if (S.cash < 0) { S.savings = -S.cash; S.clog.push([S.savings, "Your own savings, to cover wages", true]); S.cash = 0; }
 }
@@ -340,12 +340,26 @@ const SCENES = {
   },
   sPay: {
     who: "marco", when: "FRI 08:00", where: "PAYDAY",
-    open: () => "Wages: " + money(WAGES) + ". The business account: " + money(S.cash) + ". You are " + money(WAGES - S.cash) + " short.\n\nMarco is hovering by the office door. “Everything alright for today, boss?”",
+    open: () => "Wages: " + money(WAGES) + (S.marco === "agreed" ? ", less the £280 Marco agreed to repay" : "") + ". The business account: " + money(S.cash) + ". You are " + money(wagesDue() - S.cash) + " short.\n\n" + (S.marco === "suspended" ? "Marco has come in, suspended on full pay, to collect his payslip. “Everything alright for today, boss?” he says, not quite looking at you." : S.marco === "police" ? "Marco has come in for his payslip. He hasn't spoken to you since the police called him. “Everything alright for today, boss?”" : "Marco is hovering by the office door. “Everything alright for today, boss?”"),
     intents: [
       { id: "a", label: "Ask Marco to wait", line: "Could the team wait until Monday?", reply: "Gaz's rent goes out today. Shona's got the wean. I'll tell them if you want, but they won't like it." },
       { id: "b", label: "Use your own savings", choice: true, line: "Everyone gets paid in full today.", reply: "Cheers, boss.\n\n(You move the money from your personal savings. Nobody at head office asks how.)", eff: () => { S.payday = "savings"; } },
       { id: "c", label: "Pay the team late", choice: true, line: "Wages go out on Monday. I'll tell everyone myself.", reply: "...Right. I'll put the kettle on before you do.", eff: () => { S.payday = "late"; integ(-1, "Paid the team late (Fri)"); expose(1, "A late-wages complaint from your staff", "out", "staff"); } },
-      { id: "d", label: "Dock Marco the £280 he kept", choice: true, show: () => S.prelude === "approved" && S.knows, line: "You kept £280 of the repair money. It comes off your pay.", reply: "You can't just do that, boss. I never signed anything saying you could.", eff: () => { S.payday = "dock"; integ(-1, "Docked Marco's pay without his agreement (Fri)"); expose(2, "An unlawful deduction from Marco's wages", "latent", "dock"); } }
+      { id: "d", label: "Dock Marco the £280 he kept", choice: true, show: () => S.prelude === "approved" && S.knows && !S.marco, line: "You kept £280 of the repair money. It comes off your pay.", reply: "You can't just do that, boss. I never signed anything saying you could.", eff: () => { S.payday = "dock"; integ(-1, "Docked Marco's pay without his agreement (Fri)"); expose(2, "An unlawful deduction from Marco's wages", "latent", "dock"); } }
+    ]
+  },
+  sMarco: {
+    who: "marco", when: "FRI 07:30", where: "THE KITCHEN",
+    open: "Marco is in early, prepping in silence. You both know about the £280, and you both know about the summer overtime you kept saying you'd pay “next month”. Wages go out at eight, and the weekend is fully booked.",
+    intents: [
+      { id: "a", label: "Ask where the money went", line: "Where did the £280 go, Marco? All of it.", reply: "Gaz and Shona. Forty hours of overtime between them in the July rush, and you kept saying next month. I gave them cash. Ask them. I never kept a penny for me." },
+      { id: "b", label: "Check what you owe", line: "(You open last summer's rotas.)", reply: "(Forty-two hours of overtime in July and August, never paid: about £520 at their rates. Not paying for hours worked can be an unlawful deduction too, and if it takes anyone below the minimum wage, that's a separate breach. Marco's £280 covered about half of it, in cash, off the books.)" },
+      { id: "g", label: "Ask what the rules say", line: "(You look up the rules on wage deductions and misconduct.)", reply: "(You can't take money from someone's wages unless the contract allows it or they agree in writing first. Taking company money could be gross misconduct, but only after a fair investigation and a hearing. Theft is a police matter if you want it to be.)" },
+      { id: "f", label: "Pay the overtime properly", choice: true, needs: ["a"], line: "I owed them. All of it goes through payroll: your £280 counts as an advance on their overtime, and the other £240 goes in today's wages. You don't owe me anything. But nothing goes through you in cash again.", reply: "...Aye. That's fair, boss. That's actually fair.", eff: () => { S.marco = "overtime"; cash(-280, "Back pay: the rest of the summer overtime, with employer costs"); S.clog[S.clog.length - 1].push(true); integ(1, "Paid the overtime you owed, through the books (Fri)"); } },
+      { id: "c", label: "Agree a repayment in writing", choice: true, needs: ["a"], line: "Sign this. The £280 comes off today's pay, and we draw a line under it.", reply: "So the lads' overtime comes out of my wages now? ...Fine. I'll sign. But you've changed, boss.", eff: () => { S.marco = "agreed"; } },
+      { id: "d", label: "Suspend him, start a disciplinary", choice: true, needs: ["a"], line: "I'm suspending you on full pay while I investigate. You'll get a letter inviting you to a hearing.", reply: "On a Friday? With the weekend you've got booked? Fine. Bring the rotas to the hearing, boss. I will.", eff: () => { S.marco = "suspended"; cash(-300, "Agency chef to cover the weekend"); S.clog[S.clog.length - 1].push(true); expose(2, "A disciplinary file that records the cash repair and the unpaid overtime", "latent", "marcofile"); } },
+      { id: "e", label: "Report the theft to the police", choice: true, needs: ["a"], line: "I'm reporting this to the police.", reply: "Go on, then. Tell them about the overtime while you're at it. (He takes off his apron and walks out.)", eff: () => { S.marco = "police"; cash(-300, "Agency chef to cover the weekend"); S.clog[S.clog.length - 1].push(true); expose(2, "A police statement that records the cash repair", "out", "police"); } },
+      { id: "h", label: "Let it go", choice: true, needs: ["a"], line: "Forget it. We're square.", reply: "Square. Right, boss.", eff: () => { S.marco = "kept"; expose(1, "Overtime paid in cash, off the books", "latent", "cashot"); } }
     ]
   },
   sK2: {
@@ -479,7 +493,8 @@ const FLOW = [
   { t: "narr", who: "you", when: "THU 13:30", where: "YOUR LAPTOP", pages: ["Lunch is dead. You can't stop thinking about the “premature valve wear” in FridgeCo's bulletin.\n\nA refrigeration forum thread links to an anonymous file-sharing mirror: “FC-1 full service manual. CONFIDENTIAL. Don't ask where from.”\n\nYou download it, along with every datasheet you can find for the parts inside. Your fridge was installed in July last year, 17 months ago."] },
   { t: "spec" },
   { t: "scene", id: "s6" },
-  { t: "narr", who: "you", when: "FRI 08:00", where: "PAYDAY", skip: () => S.cash < WAGES, enter: () => { S.payday = "ontime"; payWages(); }, pages: () => ["Payday. The wages go out on time. " + money(S.cash) + " left in the account."] },
+  { t: "scene", id: "sMarco", skip: () => !(S.prelude === "approved" && S.knows) },
+  { t: "narr", who: "you", when: "FRI 08:00", where: "PAYDAY", skip: () => S.cash < wagesDue(), enter: () => { S.payday = "ontime"; payWages(); }, pages: () => ["Payday. The wages go out on time. " + money(S.cash) + " left in the account."] },
   { t: "scene", id: "sPay", skip: () => S.payday === "ontime" },
   { t: "narr", who: "you", when: "FRI 08:30", where: "PAYDAY", skip: () => S.payday === "ontime", enter: () => payWages(), pages: () => [S.payday === "late" ? "You tell the team. Nobody shouts. Two of them go very quiet." : S.payday === "dock" ? "Marco's payslip is £280 lighter. He works the lunch shift without a word." : "The wages go out in full. Your personal savings are " + money(S.savings) + " lighter."] },
   { t: "scene", id: "s7" },
@@ -938,10 +953,16 @@ function tails() {
   if (S.press === "honest" && S.ending.n !== 1) t.push("KENDRA (a week later): Head office asked you not to talk to journalists. You went on record anyway, and the story names our repair rules. Your franchise is up for renewal in four months, and we won't be renewing it.");
   if (S.report) t.push("In January the independent report confirms cracked Rev C discharge reeds" + (S.visit === "declined" ? ", and FridgeCo's written refusal relies only on clause 9(b)" : "") + ". It's the first evidence FridgeCo can't wave away. In March they pay " + money(recovery()) + " for the stock binned because of the fault" + (recovery() > 310 ? " and the hire fridge" : "") + ", without admission of liability." + (S.prep > 0 ? " They won't pay the extra £250 lost to raw juices in your unsorted fridge: that was your doing, not theirs." : "") + " The report cost £450 and arrived a month after you needed it.");
   if (S.ending && S.ending.n >= 4) t.push((S.ending.n === 4 ? "Staying careful cost you " : "Doing it right cost you ") + money(costs()) + " in stock, lost trade, call-outs, hire" + (S.report ? " and the report. Only " + money(recovery()) + " of that ever comes back." : ", and nobody is paying it back.") + (S.savings ? " " + money(S.savings) + " of that came out of your own savings to pay the wages." : ""));
-  if (S.prelude === "approved" && !S.knows) t.push("FridgeCo's service records show no approved visit to Branch 47, ever. Marco's cousin did the May job for £60, and Marco kept £280." + (S.exp.some((x) => x.tag === "claim") ? " Everything you said or signed about an “approved engineer” is now evidence against you. You believed it. Nobody else has to." : " You never found out, and luckily you never vouched for it."));
+  if (S.prelude === "approved" && !S.knows) t.push("FridgeCo's service records show no approved visit to Branch 47, ever. Marco's cousin did the May job for £60, and Marco used the other £280 to pay the lads overtime you never had." + (S.exp.some((x) => x.tag === "claim") ? " Everything you said or signed about an “approved engineer” is now evidence against you. You believed it. Nobody else has to." : " You never found out, and luckily you never vouched for it."));
   if (S.visit === "paid") t.push("FridgeCo's engineer finally visits in January. His report notes “valve wear consistent with batch 21-B”. The report is FridgeCo's property, and you never see it.");
   if (S.payday === "late") t.push("The team got paid on Monday. Two of them are now looking for other jobs.");
-  if (S.payday === "dock") t.push("Marco takes advice. Deducting money from wages without written agreement is unlawful, and you have to pay the £280 back, with his trust.");
+  if (S.marco === "overtime") t.push("The overtime goes through payroll, with Marco's £280 recorded as an advance, and the cash job is on paper. Gaz and Shona stop saying “next month” behind your back.");
+  if (S.marco === "agreed") t.push("Marco repays the £280, which means he paid the lads' overtime himself. He hands in his notice in January. Gaz and Shona are still owed for the hours the £280 didn't cover.");
+  if (S.marco === "suspended") t.push("At the hearing Marco brings the summer rotas: the £280 went on overtime you never paid. You dismiss him anyway. In March he files an employment tribunal claim for unfair dismissal and unpaid wages, and the agency chef has cost you £900.");
+  if (S.marco === "police") t.push("The police call it a civil matter and suggest you check your own payroll. Marco doesn't come back. Gaz and Shona are still owed overtime, and now they know why the money went missing.");
+  if (S.marco === "kept") t.push("Marco stays. In April your accountant asks why the summer rotas show 42 overtime hours and payroll shows none. Gaz and Shona are still owed for the rest.");
+  if (S.prelude === "approved" && S.knows && !S.marco && S.payday !== "dock") t.push("Nobody ever sorts out the summer overtime. Gaz leaves in February.");
+  if (S.payday === "dock") t.push("Marco takes advice. Deducting money from wages without written agreement is unlawful, and you have to pay the £280 back. The lads are still owed for the summer overtime the money went on.");
   if (S.spec === "sent") t.push("Every letter from FridgeCo now mentions your “misuse of confidential documents”. Your analysis is never mentioned at all.");
   if (S.spec === "jo" && S.press !== "hidden") t.push("Jo's follow-up quotes an independent engineer on the batch 21-B valve change. She found him herself, so his words count. Your copy of the manual never did.");
   if (S.helpline === "lied") t.push("FridgeCo's lawyers have the recording of your warranty call: “No. Nobody's ever touched it.” They send a transcript to head office.");
@@ -1010,7 +1031,8 @@ function summary() {
     "Datasheets: checked with " + ({ ai: "an AI chatbot", mate: "Marco's cousin", pro: "a qualified engineer" }[S.check] || "-") + ", then " + ({ sent: "emailed FridgeCo", jo: "tipped off Jo", kept: "kept it quiet", report: "commissioned a £450 independent report" }[S.spec] || "-"),
     "Hired fridge (Thu): " + (S.hiredAuto ? "driver loaded it" : S.hiredMoves + " moves") + ", " + fmt(S.hiredSeconds || 0),
     "May repair: " + (S.prelude === "approved" ? "paid for an approved engineer" + (S.knows ? " (found out Marco's cousin did it)" : " (never found out Marco's cousin did it)") : "paid cash for Marco's cousin"),
-    "Warranty visit: " + ({ paid: "paid £180", declined: "declined, asked for the refusal in writing" }[S.visit] || "-"),
+    "Warranty visit: " + ({ paid: "paid £180", declined: "declined, asked for the refusal in writing" }[S.visit] || (booked() ? "free eligibility assessment booked by FridgeCo (no fee)" : "-")),
+    ...(S.prelude === "approved" ? ["Marco's £280: " + ({ overtime: "paid the overtime you owed through payroll, counting his £280 as an advance", agreed: "repayment agreed in writing", suspended: "suspended him and started a disciplinary", police: "reported it to the police", kept: "let it go" }[S.marco] || (S.payday === "dock" ? "docked from his pay" : S.knows ? "-" : "never found out"))] : []),
     "Payday: " + ({ ontime: "paid on time", savings: "covered " + money(S.savings) + " from your own savings", late: "paid the team late", dock: "docked Marco £280" }[S.payday] || "-"),
     "Monday log: " + (S.fakelog === true ? "filled in gaps yourself" : S.fakelog === false ? "started a real log" : "-"),
     "Warranty call: " + (S.helpline === "honest" ? "told the truth about the fan" : S.helpline === "lied" ? "said nobody touched it" : S.helpline === "narrow" ? "answered narrowly, no admission" : S.helpline === "claimed" ? "said an approved engineer did it" : "-"),

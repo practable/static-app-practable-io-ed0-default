@@ -172,6 +172,7 @@ const ART = {
   support: ["........","....kkkk","...kHHHH","..dkHHss","..dkssss","..dksksk","..dkssss","...kssss","...kssrr","...dksss","....ddss","...ttttt","..tttttt",".ttttttt",".ttttttt",".ttttttt"],
   you:     ["........","....kkkk","...kHHHH","...kHHss","...kssss","...kskss","...kssss","...kssss","...ksskk","....ksss",".....kss","...aaaaa","..aaaaaa",".aaaaaaa",".aaaaaaa",".aaaaaaa"]
 };
+ART.lawyer = ART.priya.map((row) => row.replace(/a/g, "G").replace(/S/g, "s"));
 function drawPortrait(canvas, who) {
   const rows = ART[who] || ART.fridge, ctx = canvas.getContext("2d");
   canvas.width = 16; canvas.height = 16;
@@ -188,7 +189,8 @@ const PEOPLE = {
   jo:      { n: "JO", r: "INVESTIGATIVE REPORTER", s: "Local news site" },
   support: { n: "AGENT 4471", r: "FRIDGECO WARRANTY LINE", s: "Calls are recorded" },
   fridge:  { n: "SYSTEM", r: "WALK-IN FRIDGE FC-1", s: "Serial 21B-0877" },
-  you:     { n: "YOU", r: "FRANCHISEE, BRANCH 47", s: "FranchiseCo" }
+  you:     { n: "YOU", r: "FRANCHISEE, BRANCH 47", s: "FranchiseCo" },
+  lawyer:  { n: "ALISON", r: "SOLICITOR", s: "Your solicitor, by the hour" }
 };
 
 // ---------- clue cards ----------
@@ -220,7 +222,7 @@ function fresh() {
 }
 let S = fresh();
 function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
-const VERSION = "0.9.0";
+const VERSION = "0.10.0";
 const WAGES = 2400;
 const wagesDue = () => WAGES - (S.marco === "agreed" ? 280 : 0);
 const tx = (v) => (typeof v === "function" ? v() : v);
@@ -276,9 +278,17 @@ function moves() {
   M.push({ who: "Marco's pre-filled log", move: "The house habit of logs filled in before the checks, ready for you to inherit.", st: S.records === "vouched" ? "deferred" : S.fakelog ? "landed" : "blocked",
     how: S.records === "vouched" ? "You vouched for false records in front of the inspector." : S.fakelog ? "You faked entries, then admitted it. It's on your file." : "You started a real log on Monday.",
     cost: S.records === "vouched" ? "Later: the council's false-records case and your solicitor (£1,500)" : S.fakelog ? "a note on Desmond's report" : "nothing", later: S.records === "vouched" ? 1500 : 0 });
+  if (S.suit) M.push({ who: "A wealthy customer, and FranchiseCo", move: "Sued you, not head office, for £68,000 over a deal he missed while ill. Head office cited clause 22.1 and offered a loan or a buy-back.",
+    st: S.suit === "insurer" ? (strongDefence() ? "blocked" : "landed") : "deferred",
+    how: S.suit === "insurer" ? (strongDefence() ? "Your real log and the logger showed the fridge under 8 °C on Saturday. His solicitors dropped it." : "Your records were too weak to fight with, so the insurer paid him to go away.") : (S.statement === "signed" ? "Your signed statement cost you your insurance, so you faced him alone. " : "Your false log cost you your insurance, so you faced him alone. ") + SUIT[S.suit][1] + ".",
+    cost: S.suit === "insurer" ? (strongDefence() ? "£500 excess" : "£500 excess and £1,200 more on next year's premium") : S.suit === "buyback" ? "your business" : money(suitCost()), later: suitCost() });
   M.push({ who: "FranchiseCo", move: "Decided your future: " + franchiseOutcome() + ".", st: "landed", how: "Some moves can't be blocked. That's the point.", cost: "your business", later: 0 });
   return M;
 }
+function insured() { return S.statement !== "signed" && S.records !== "vouched"; }
+function strongDefence() { return insured() && S.records === "honest" && !S.fakelog && S.statement !== "signed-unknowing"; }
+const SUIT = { insurer: [500, "Your insurer defended it"], settle: [6000, "You settled for £6,000"], defend: [22000, "You defended it and won. Under the 2021 rules he paid none of your costs"], loan: [7130, "You settled with head office's loan: £6,000 plus £1,130 interest at 18.9%, secured on your equipment"], buyback: [0, "You sold the branch back to head office for £15,000, less the £6,000 they used to settle"] };
+function suitCost() { if (!S.suit) return 0; if (S.suit === "insurer") return strongDefence() ? 500 : 1700; return SUIT[S.suit][0]; }
 function laterYou() {
   const L = [];
   if (S.inspector === "hidden") L.push(["You hid the repair from the inspector", "six months of extra inspections and a reopened case (£1,200)", 1200]);
@@ -396,6 +406,30 @@ const SCENES = {
       { id: "d", label: "Suspend him, start a disciplinary", choice: true, needs: ["a"], line: "I'm suspending you on full pay while I investigate. You'll get a letter inviting you to a hearing.", reply: "On a Friday? With the weekend you've got booked? Fine. Bring the rotas to the hearing, boss. I will.", eff: () => { S.marco = "suspended"; cash(-300, "Agency chef to cover the weekend"); S.clog[S.clog.length - 1].push(true); expose(2, "A disciplinary file that records the cash repair and the unpaid overtime", "latent", "marcofile"); } },
       { id: "e", label: "Report the theft to the police", choice: true, needs: ["a"], line: "I'm reporting this to the police.", reply: "Go on, then. Tell them about the overtime while you're at it. (He takes off his apron and walks out.)", eff: () => { S.marco = "police"; cash(-300, "Agency chef to cover the weekend"); S.clog[S.clog.length - 1].push(true); expose(2, "A police statement that records the cash repair", "out", "police"); } },
       { id: "h", label: "Let it go", choice: true, needs: ["a"], line: "Forget it. We're square.", reply: "Square. Right, boss.", eff: () => { S.marco = "kept"; expose(1, "Overtime paid in cash, off the books", "latent", "cashot"); } }
+    ]
+  },
+  sSue: {
+    who: "kendra", when: "JANUARY", where: "PHONE: HEAD OFFICE",
+    open: "Kendra picks up on the first ring. “Oh, I heard. That's awful. How are you holding up?”",
+    intents: [
+      { id: "a", label: "Ask head office to help", line: "He's suing over a FranchiseCo pizza. Head office has lawyers. Can you deal with this?", reply: "So, clause 22.1. As an independently operated business, you indemnify FranchiseCo against all customer claims. His solicitors actually wrote to us too, and Legal has told them to deal with you. But we do want to support you!" },
+      { id: "b", label: "Ask what support means", needs: ["a"], line: "What kind of support?", reply: "Two options! The Franchisee Resilience Loan: up to £10,000, today, at 18.9% APR, secured on your kitchen equipment. Or, if it's all too much, head office could buy the branch back. Legal says £15,000 is fair in the circumstances, and we'd settle his claim out of that for you." },
+      { id: "c", label: "Ask what the branch is worth", needs: ["b"], line: "You valued this branch at £90,000 when I bought in.", reply: "Market conditions have changed. And, sorry to say it, a branch with a lawsuit isn't worth what a clean one is." },
+      { id: "d", key: true, label: "Hang up and call your insurer", line: "I'll call my insurer.", reply: "Of course! Good luck. We're all rooting for you." }
+    ]
+  },
+  sSue2: {
+    who: "lawyer", when: "JANUARY", where: "SOLICITOR'S OFFICE",
+    open: () => "Alison reads the writ twice. “Right. Let's be clear about what this is.”" + (insured() ? "" : "\n\n“And you're paying me yourself, because your insurer won't. So I'll keep it short.”"),
+    intents: [
+      { id: "a", label: "Ask if he has a case", line: "Does he actually have a case?", reply: () => "Honestly? Weak. Your logger shows the fridge was under 8 °C on Saturday" + (S.records === "vouched" ? ", but you vouched for a false log in front of the council, so a sheriff may not trust anything you say about temperatures" : "") + ". Nobody else who ate that day got ill. And losing a business deal because you were ill is very likely too remote to recover. He probably knows all that." },
+      { id: "b", label: "Ask what fighting costs", line: "So what does winning cost me?", reply: "It's an ordinary action in the sheriff court, because he's claiming over £5,000, so there's no expenses cap. Defending it to a proof: £18,000 to £25,000. Normally the loser pays most of the winner's costs, but this is a personal injury claim. Since 2021, a pursuer who loses one of those doesn't have to pay your costs unless he's acted fraudulently or abused the process. So even if you win, you pay." },
+      { id: "c", label: "Ask about settling", line: "And if I just pay him?", reply: "His solicitors have hinted £6,000 would make it go away. No admission of liability. It's not justice. It's arithmetic." },
+      { id: "d", label: "Let the insurer defend it", choice: true, needs: ["b"], show: () => insured(), line: "My insurer is defending it. Work with their panel firm, please.", reply: () => strongDefence() ? "With your real log and the logger history, that's the right call. I'd expect his side to fold once they see them." : "Fine. Be ready for them to settle it as a commercial decision. Your records won't win it on their own.", eff: () => { S.suit = "insurer"; } },
+      { id: "e", label: "Settle for £6,000", choice: true, needs: ["b"], show: () => !insured(), line: "Pay him. I can't fund £20,000 to be right.", reply: "Most people in your position do the same. I'll draft the minute of tender.", eff: () => { S.suit = "settle"; } },
+      { id: "f", label: "Defend it yourself", choice: true, needs: ["b"], show: () => !insured(), line: "I'm not paying someone for nothing. We fight.", reply: "Then we fight. I'll need £5,000 on account by Friday.", eff: () => { S.suit = "defend"; } },
+      { id: "g", label: "Settle with head office's loan", choice: true, needs: ["b"], show: () => !insured(), line: "I'll take Kendra's loan and settle.", reply: "Read the security clause before you sign. That's your ovens and your fridges.", eff: () => { S.suit = "loan"; } },
+      { id: "h", label: "Sell the branch back", choice: true, needs: ["b"], show: () => !insured(), line: "I'll take the buy-back. I'm done.", reply: "That's £15,000 for a business you paid £90,000 for, less his £6,000. I'm sorry.", eff: () => { S.suit = "buyback"; } }
     ]
   },
   sK2: {
@@ -538,6 +572,10 @@ const FLOW = [
   { t: "narr", who: "you", when: "FRI 09:00", where: "NEWS", pages: () => ["FRANCHISECO STATEMENT\n\n“We are aware of reports concerning one independently operated branch in Edinburgh. FranchiseCo holds every franchisee to the highest standards of food safety, and we are supporting the council fully. The safety of our customers is our number one priority.”\n\n(Nobody from head office has called you to ask if you're alright.)"] },
   { t: "scene", id: "s7" },
   { t: "ending" },
+  { t: "narr", who: "you", when: "JANUARY", where: "A SOLICITORS' LETTER", pages: ["Six weeks later, a thick envelope arrives by recorded delivery.\n\nThe customer from that Saturday is an investment director. He says the chicken and pesto pizza made him ill for three days, and that he missed the meeting that would have closed a deal. He's claiming £68,000: illness, plus the bonus he says he lost.\n\nHe isn't suing FranchiseCo. He's suing you.", "The letter ends: “Our client is prepared to pursue this matter to proof. We note that, as this is a claim for personal injury, our client is not exposed to your expenses should the action fail.”\n\nPriya texts you: “I heard. He did the same to a café last year over a cold coffee. He doesn't need the money. He just likes winning.”"] },
+  { t: "scene", id: "sSue" },
+  { t: "narr", who: "you", when: "JANUARY", where: "YOUR INSURER", pages: () => [insured() ? (strongDefence() ? "Your insurer replies within the hour: “We'll appoint solicitors from our panel. The logger history and your log are helpful. Your excess is £500.”" : "Your insurer replies after three days: “We'll handle the claim. Please note that we may settle where that's commercially sensible, and that your excess is £500. Your premium will be reviewed at renewal.”") : "Your insurer replies after a week: " + (S.statement === "signed" ? "“FranchiseCo has forwarded a maintenance statement signed by you, which we now understand to be untrue. This is a material misrepresentation. We are declining cover and will not defend this claim.”" : "“The council's report records that you vouched for temperature records you knew to be false. We are declining cover on the grounds of a breach of your duty of fair presentation, and will not defend this claim.”") + "\n\nYou're on your own."] },
+  { t: "scene", id: "sSue2" },
   { t: "debrief" }
 ];
 function verdictLine() {
@@ -1035,7 +1073,7 @@ function combined() {
   return out.join("\n");
 }
 function rEnding() {
-  if (!S.ending) { try { S.prevSummary = localStorage.getItem("coldchain_last") || ""; } catch (e) {} S.ending = ENDINGS.find((e) => e.test()); S.tEnd = Date.now(); settle(); recordRun(); try { localStorage.setItem("coldchain_played", "1"); } catch (e) {} }
+  if (!S.ending) { try { S.prevSummary = localStorage.getItem("coldchain_last") || ""; } catch (e) {} S.ending = ENDINGS.find((e) => e.test()); S.tEnd = Date.now(); settle(); try { localStorage.setItem("coldchain_played", "1"); } catch (e) {} }
   const e = S.ending;
   hud("TWO WEEKS LATER", "");
   $("#screen").innerHTML = `<div class="main" style="margin-top:14px">
@@ -1046,7 +1084,7 @@ function rEnding() {
     <div class="box"><div class="lbl">PHONE</div><p style="margin:6px 0 0">${esc(tx(e.call))}</p></div>
    </div>
    <div class="box"><div class="lbl">WHAT THEY TRIED: ${(() => { const M = moves(); const c = (x) => M.filter((m) => m.st === x).length; return M.length + " MOVES, " + c("blocked") + " BLOCKED, " + c("landed") + " LANDED, " + c("deferred") + " DEFERRED"; })()}</div><ul class="clean">${moves().map((m) => `<li><span class="${m.st === "blocked" ? "" : m.st === "landed" ? "amber" : "red"}">[${m.st.toUpperCase()}]</span> <span class="amber">${esc(m.who)}:</span> ${esc(m.move)} <span class="dim">${esc(m.how)}</span> <span class="${m.st === "deferred" ? "red" : "dim"}">${m.st === "deferred" ? "" : "Cost to you: "}${esc(m.cost)}.</span></li>`).join("")}${laterYou().map((x) => `<li><span class="red">[DEFERRED]</span> ${esc(x[0])}. <span class="red">Later: ${esc(x[1])}.</span></li>`).join("")}</ul>
-   <p style="margin:6px 0 0">${(() => { const t = twelveMonths(); return "Twelve months on: " + money(t.net) + " net costs by Friday" + (t.later ? " + " + money(t.later) + " of deferred consequences" : "") + (S.report ? " + £450 report" : "") + (t.back ? " − " + money(t.back) + " recovered" : "") + " = " + money(t.total) + "."; })()}</p></div>
+   <p style="margin:6px 0 0">${(() => { const t = twelveMonths(); return "Twelve months on: " + money(t.net) + " net costs by Friday" + (t.later ? " + " + money(t.later) + " of later costs" : "") + (S.report ? " + £450 report" : "") + (t.back ? " − " + money(t.back) + " recovered" : "") + " = " + money(t.total) + "."; })()}</p></div>
    <p>${esc(tx(e.extra))}</p>${tails().map((t) => `<p class="${S.ending.n >= 4 ? "amber" : "red"}" style="margin:4px 0">${esc(t)}</p>`).join("")}
    <div class="lbl">DOOR CERTIFICATE, FOOD HYGIENE INFORMATION SCHEME</div>
    <div class="cert">${esc(hygiene(tx(e.cert)))}</div>
@@ -1073,7 +1111,7 @@ function summary() {
     ...(() => { const M = moves(); const c = (x) => M.filter((m) => m.st === x).length; return ["Corporate moves: " + M.length + " attempted, " + c("blocked") + " blocked, " + c("landed") + " landed, " + c("deferred") + " deferred"]; })(),
     ...moves().map((m) => "  [" + m.st + "] " + m.who + ": " + m.move + " " + m.how + " (" + m.cost + ")"),
     ...laterYou().map((x) => "  [deferred] " + x[0] + ". Later: " + x[1]),
-    (() => { const t = twelveMonths(); return "Twelve months on: " + money(t.total) + " (Friday net " + money(t.net) + (t.later ? ", deferred consequences " + money(t.later) : "") + (S.report ? ", report £450" : "") + (t.back ? ", recovered " + money(t.back) : "") + ")"; })(),
+    (() => { const t = twelveMonths(); return "Twelve months on: " + money(t.total) + " (Friday net " + money(t.net) + (t.later ? ", later costs " + money(t.later) : "") + (S.report ? ", report £450" : "") + (t.back ? ", recovered " + money(t.back) : "") + ")"; })(),
     "Hygiene certificate: " + hygiene(tx(e.cert)),
     "Play time: " + (S.t0 ? fmt(Math.round(((S.tEnd || Date.now()) - S.t0) / 1000)) : "-"),
     "Monday fridge choice: " + ({ sort: "sorted it", marco: "left it for Marco", leave: "left it" }[S.monChoice] || "-") + (S.monChoice === "sort" ? (S.monAuto ? " (replay shortcut)" : "") + " (" + S.monMoves + " moves, " + fmt(S.monSeconds) + ")" : ""),
@@ -1100,6 +1138,7 @@ function summary() {
   ].join("\n");
 }
 function rDebrief() {
+  if (!S.recorded) { S.recorded = true; recordRun(); }
   try { localStorage.setItem("coldchain_last", summary()); } catch (e) {}
   const e = S.ending, L = getLog(), found = [...new Set(L.map((r) => r.n))];
   hud("DEBRIEF", "");

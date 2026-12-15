@@ -220,7 +220,7 @@ function fresh() {
 }
 let S = fresh();
 function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
-const VERSION = "0.8.2";
+const VERSION = "0.9.0";
 const WAGES = 2400;
 const wagesDue = () => WAGES - (S.marco === "agreed" ? 280 : 0);
 const tx = (v) => (typeof v === "function" ? v() : v);
@@ -255,8 +255,43 @@ function payWages() {
   S.cash -= pay; S.clog.push([-pay, "Wages", true]);
   if (S.cash < 0) { S.savings = -S.cash; S.clog.push([S.savings, "Your own savings, to cover wages", true]); S.cash = 0; }
 }
+function moves() {
+  const signed = S.statement && S.statement.startsWith("signed");
+  const M = [];
+  M.push({ who: "FranchiseCo", move: "Banned local repairs under clause 14.3 and left you 21 working days for its approved partner.", st: "landed", how: "Nothing you could do stops a contract clause.", cost: signed ? "£500 lost trade" : "£500 lost trade and a £420 hire fridge", later: 0 });
+  M.push({ who: "FridgeCo", move: "Knew about batch 21-B in February and told staff not to send the bulletin to franchisees.", st: "blocked", how: "You built the timeline that proves it.", cost: "£310 of stock before you caught it", later: 0 });
+  const h = S.helpline;
+  M.push({ who: "FridgeCo warranty line", move: "Asked a yes-or-no repair question on a recorded line.", st: h === "narrow" ? "blocked" : h === "lied" ? "deferred" : "landed",
+    how: h === "narrow" ? "You answered narrowly and asked for it in writing." : h === "lied" ? "You lied. The recording waits." : "They used your answer to apply clause 9(b).",
+    cost: h === "lied" ? "Later: the recording becomes their grounds to refuse even the goodwill compressor (£1,400)" : h === "narrow" ? "nothing on the record" : "your warranty", later: h === "lied" ? 1400 : 0 });
+  if (S.statement) M.push({ who: "FranchiseCo", move: "Offered to refund the £420 hire fridge if you signed a statement it had drafted, by 5 pm.", st: S.statement === "refused" ? "blocked" : S.statement === "signed" ? "deferred" : "landed",
+    how: S.statement === "refused" ? "You refused to sign." : S.statement === "signed" ? "You signed something you knew was false." : "You signed without checking. They counted on that.",
+    cost: S.statement === "refused" ? "£420, and a note on your file" : "Later: the insurer refuses your stock and business-interruption claim (£2,400)", later: signed ? 2400 : 0 });
+  M.push({ who: "FridgeCo legal", move: S.ending && S.ending.n === 1 ? "Refused your warranty claim under clause 9(b) and briefed the press about your repair." : "Offered a goodwill compressor only under a confidentiality agreement, and declined every other cost.", st: S.report ? "blocked" : "landed",
+    how: S.report ? "Your independent report forced a part-payment of " + money(recovery()) + "." : "Without independent evidence, you had nothing to force them.", cost: S.report ? "£450 for the report" : "every other cost", later: 0 });
+  const p = S.press;
+  M.push({ who: "FridgeCo press office", move: "Spun the story against you: your fan invoice, or “suspected tampering”.", st: p === "honest" ? "blocked" : p === "hidden" ? "deferred" : "landed",
+    how: p === "honest" ? "You went on record first, so the invoice bought them nothing." : p === "hidden" ? "You denied the repair. They held the invoice until it hurt most." : "Saying nothing left them the gap to fill.",
+    cost: p === "hidden" ? "Later: scooped, trust gone, and trade lost to the coverage (£800)" : p === "honest" ? "your franchise renewal, for talking" : "a stalled claim", later: p === "hidden" ? 800 : 0 });
+  M.push({ who: "Marco's pre-filled log", move: "The house habit of logs filled in before the checks, ready for you to inherit.", st: S.records === "vouched" ? "deferred" : S.fakelog ? "landed" : "blocked",
+    how: S.records === "vouched" ? "You vouched for false records in front of the inspector." : S.fakelog ? "You faked entries, then admitted it. It's on your file." : "You started a real log on Monday.",
+    cost: S.records === "vouched" ? "Later: the council's false-records case and your solicitor (£1,500)" : S.fakelog ? "a note on Desmond's report" : "nothing", later: S.records === "vouched" ? 1500 : 0 });
+  M.push({ who: "FranchiseCo", move: "Decided your future: " + franchiseOutcome() + ".", st: "landed", how: "Some moves can't be blocked. That's the point.", cost: "your business", later: 0 });
+  return M;
+}
+function laterYou() {
+  const L = [];
+  if (S.inspector === "hidden") L.push(["You hid the repair from the inspector", "six months of extra inspections and a reopened case (£1,200)", 1200]);
+  if (S.payday === "dock") L.push(["You docked Marco's pay", "paying the £280 back, plus advice (£400)", 400]);
+  return L;
+}
+function twelveMonths() {
+  const later = moves().reduce((a, m) => a + m.later, 0) + laterYou().reduce((a, x) => a + x[2], 0);
+  return { net: costs(), later, back: recovery(), total: costs() + later + (S.report ? 450 : 0) - recovery() };
+}
+function hygiene(c) { return S.prep >= 3 && /^PASS/.test(c) ? "IMPROVEMENT REQUIRED, THEN PASS AT REVISIT" : c; }
 function costs() { return -S.clog.filter((c) => !c[2]).reduce((a, c) => a + c[0], 0); }
-function integ(n, why) { S.integ += n; S.ilog.push([n, why]); beep(n > 0 ? 880 : 220, 0.08); }
+function integ(n, why) { S.integ += n; S.ilog.push([n, why]); }
 let flash = "";
 
 // ---------- fridge model (rules R1, R2) ----------
@@ -322,12 +357,12 @@ const SCENES = {
     who: "support", when: "TUE 09:00", where: "PHONE: FRIDGECO WARRANTY LINE",
     open: "Forty minutes of hold music. Then: “FridgeCo warranty support, you're speaking to agent 4471. This call is recorded for quality and training purposes.”",
     intents: [
-      { id: "a", label: "Report the fault", line: "Our FC-1 walk-in is running warm. Serial 21B-0877. It's under warranty.", reply: "I understand your frustration. I can see the unit is within its warranty period. Before I book a visit: has anyone other than an authorised FridgeCo agent ever accessed or serviced the unit?" },
-      { id: "b", label: "Ask about known faults", line: "Are there any known problems with FC-1 compressors?", reply: "I'm not aware of any known issues with the FC-1, sir or madam. It's a very reliable unit." },
-      { id: "c", label: "Ask for a supervisor", line: "Can I speak to a supervisor?", reply: "Supervisors are not available on this line. Is there anything else I can help you with today?" },
-      { id: "d", label: () => S.knows ? "Tell the truth about the fan" : "Say an approved engineer did the fan", choice: true, needs: ["a"], line: () => S.knows ? "Yes. A local engineer replaced the condenser fan motor in May." : "Only your approved engineer. He replaced the condenser fan motor in May.", reply: () => S.knows ? "Thank you for your honesty. In that case clause 9(b) applies and the warranty is void. I can offer a chargeable visit in 21 working days. The call-out fee is £180, payable now. Would you like to book it?" : "I can't see an approved visit for that serial on our system. I'll add a note to your file. I can offer an assessment in 21 working days. The call-out fee is £180, payable now. Would you like to book it?", eff: () => { if (S.knows) { S.helpline = "honest"; integ(1, "Told the warranty line about the fan (Tue)"); expose(2, "Recorded admission of the cash repair", "out", "adm"); manifest("repair"); } else { S.helpline = "claimed"; integ(1, "Told the warranty line what you believed about the repair (Tue)"); expose(3, "A recorded claim of an approved repair that never happened", "hidden", "claim"); } } },
-      { id: "f", label: "Answer narrowly", choice: true, needs: ["a"], line: "The compressor is failing. I'd like an engineer to inspect it, and the full warranty terms by email, please.", reply: "I do need a yes or no for the record, sir or madam.\n\n(You repeat yourself.)\n\nVery well. I'll note that the customer declined to answer. An eligibility assessment is booked in 21 working days, and the terms will be emailed.", eff: () => { S.helpline = "narrow"; } },
-      { id: "e", label: "Say nobody touched it", choice: true, needs: ["a"], line: "No. Nobody's ever touched it.", reply: "Thank you. I've booked a free warranty assessment. Please note this call has been recorded.", eff: () => { S.helpline = "lied"; integ(-2, "Lied to the warranty line on a recorded call (Tue)"); expose(3, "A recorded denial on FridgeCo's warranty line", "latent", "denial"); } }
+      { id: "a", label: "Report the fault", line: "Our FC-1 walk-in is running warm. Serial 21B-0877. It's under warranty.", reply: "I understand your frustration, and I'm here to help. I can see the unit is within its warranty period. Before I book a visit: has anyone other than an authorised FridgeCo agent ever accessed or serviced the unit?" },
+      { id: "b", label: "Ask about known faults", line: "Are there any known problems with FC-1 compressors?", reply: "I understand your frustration. I'm not aware of any known issues with the FC-1, sir or madam. It's a very reliable unit." },
+      { id: "c", label: "Ask for a supervisor", line: "Can I speak to a supervisor?", reply: "I understand your frustration. Supervisors are not available on this line. Is there anything else I can help you with today?" },
+      { id: "d", label: () => S.knows ? "Tell the truth about the fan" : "Say an approved engineer did the fan", choice: true, needs: ["a"], line: () => S.knows ? "Yes. A local engineer replaced the condenser fan motor in May." : "Only your approved engineer. He replaced the condenser fan motor in May.", reply: () => S.knows ? "Thank you for your honesty. In that case clause 9(b) applies and the warranty is void. I can offer a chargeable visit in 21 working days. The call-out fee is £180, payable now. Would you like to book it?\n\n(It\'s a very reliable unit, she adds, to nobody.)" : "I can't see an approved visit for that serial on our system. I'll add a note to your file. I can offer an assessment in 21 working days. The call-out fee is £180, payable now. Would you like to book it?", eff: () => { if (S.knows) { S.helpline = "honest"; integ(1, "Told the warranty line about the fan (Tue)"); expose(2, "Recorded admission of the cash repair", "out", "adm"); manifest("repair"); } else { S.helpline = "claimed"; integ(1, "Told the warranty line what you believed about the repair (Tue)"); expose(3, "A recorded claim of an approved repair that never happened", "hidden", "claim"); } } },
+      { id: "f", label: "Answer narrowly", choice: true, needs: ["a"], line: "The compressor is failing. I'd like an engineer to inspect it, and the full warranty terms by email, please.", reply: "I do need a yes or no for the record, sir or madam.\n\n(You repeat yourself.)\n\nVery well. I'll note that the customer declined to answer. An eligibility assessment is booked in 21 working days, and the terms will be emailed.\n\n“Before you go, would you rate today\'s call from one to five?”", eff: () => { S.helpline = "narrow"; } },
+      { id: "e", label: "Say nobody touched it", choice: true, needs: ["a"], line: "No. Nobody's ever touched it.", reply: "Thank you. I've booked a free warranty assessment. Please note this call has been recorded.\n\n“Before you go, would you rate today\'s call from one to five?”", eff: () => { S.helpline = "lied"; integ(-2, "Lied to the warranty line on a recorded call (Tue)"); expose(3, "A recorded denial on FridgeCo's warranty line", "latent", "denial"); } }
     ]
   },
   sHelp2: {
@@ -365,24 +400,24 @@ const SCENES = {
   },
   sK2: {
     who: "kendra", when: "THU 09:00", where: "PHONE: HEAD OFFICE",
-    open: "Kendra calls before you've had coffee. “I see your shop is showing Improvement Required on the council website. Head office needs you to sign a short statement confirming all equipment has been maintained in line with clause 14.3. Legal will handle any press. Please don't speak to journalists.” A pause. “If you sign today, head office will cover the cost of your hire fridge.”",
+    open: "Kendra calls before you've had coffee. “Morning! How are you holding up? I saw the council website. Rough week.”\n\nThen, brighter: “So, Legal's drafted a short statement confirming all equipment has been maintained in line with clause 14.3. It protects everyone. It's really just a formality. If you sign by 5 pm, head office covers your hire fridge, so finance can process it before your payroll on Friday. Oh, and Legal will handle any press, so please don't speak to journalists.”",
     intents: [
-      { id: "a", label: "Ask what if you refuse", line: "And if I don't sign?", reply: "Then head office can't stand behind you. Your indemnity would be void and your agreement would be under review." },
+      { id: "a", label: "Ask what if you refuse", line: "And if I don't sign?", reply: "Of course, it's completely your choice. I just need you to understand that I can't help you after today. Your indemnity would be void, and your agreement would be under review." },
       { id: "f", label: "Check the bank balance", line: "(You open the banking app while she waits.)", reply: () => "Hello? Are you still there?\n\n(Your banking app: balance " + money(S.cash) + ". Wages on Friday: " + money(WAGES) + "." + (S.cash < WAGES ? " You are " + money(WAGES - S.cash) + " short. Her offer would " + (S.cash + 420 >= WAGES ? "cover it." : "nearly cover it.") : "") + ")" },
-      { id: "b", label: "Ask about the 21-day wait", line: "Why does the approved partner take 21 days?", reply: "Their schedule is outside my control. They're paid per call-out under their contract with us, so they're very busy." },
-      { id: "c", label: "Mention the faulty batch", line: "FridgeCo has a bulletin about faulty FC-1 compressors. Did you know?", reply: "I'm not in a position to comment on supplier matters." },
-      { id: "d", label: "Sign the statement", choice: true, line: "Send it over. I'll sign.", reply: "Sensible. It's in your inbox. And remember: no journalists.", eff: () => { cash(420, "Head office refunds the hire fridge"); if (S.knows) { S.statement = "signed"; integ(-2, "Signed a false maintenance statement (Thu)"); expose(3, "A signed false maintenance statement", "latent", "statement"); } else { S.statement = "signed-unknowing"; integ(-1, "Signed head office's statement without checking the records (Thu)"); expose(3, "A signed maintenance statement that is false", "hidden", "claim"); } } },
-      { id: "e", label: "Refuse to sign", choice: true, line: () => S.knows ? "I won't sign something that isn't true." : "I won't sign anything until I've seen the service records myself.", reply: "That's your decision. It will be noted on your file.", eff: () => { S.statement = "refused"; integ(1, "Refused to sign the statement (Thu)"); expose(1, "Refusal noted on your compliance file", "out", "file"); } }
+      { id: "b", label: "Ask about the 21-day wait", line: "Why does the approved partner take 21 days?", reply: "Their schedule is outside my control. Between us, they're paid per call-out under their contract with us, so they're very busy. Anyway! The statement." },
+      { id: "c", label: "Mention the faulty batch", line: "FridgeCo has a bulletin about faulty FC-1 compressors. Did you know?", reply: "I'm not in a position to comment on supplier matters. Let's keep this simple for you." },
+      { id: "d", label: "Sign the statement", choice: true, line: "Send it over. I'll sign.", reply: "Brilliant, that's really sensible. It's in your inbox. Remember, no journalists. And good luck with Friday's payroll!", eff: () => { cash(420, "Head office refunds the hire fridge"); if (S.knows) { S.statement = "signed"; integ(-2, "Signed a false maintenance statement (Thu)"); expose(3, "A signed false maintenance statement", "latent", "statement"); } else { S.statement = "signed-unknowing"; integ(-1, "Signed head office's statement without checking the records (Thu)"); expose(3, "A signed maintenance statement that is false", "hidden", "claim"); } } },
+      { id: "e", label: "Refuse to sign", choice: true, line: () => S.knows ? "I won't sign something that isn't true." : "I won't sign anything until I've seen the service records myself.", reply: "That's your decision, and I respect it. It will be noted on your file. Good luck with Friday's payroll.", eff: () => { S.statement = "refused"; integ(1, "Refused to sign the statement (Thu)"); expose(1, "Refusal noted on your compliance file", "out", "file"); } }
     ]
   },
   s2: {
     who: "kendra", when: "MON 11:00", where: "PHONE: HEAD OFFICE",
     open: "You ring FranchiseCo head office. Kendra from franchise compliance picks up on the first ring.",
     intents: [
-      { id: "a", label: "Report the fault", line: "Our walk-in alarm keeps going off. I need an engineer.", reply: "Logged. Our approved partner can attend in 21 working days." },
-      { id: "b", label: "Ask for a faster fix", line: "Can I get a local engineer in today?", reply: "Clause 14.3: equipment is serviced by approved partners only. Unapproved repairs create a potential very serious safety risk and void your indemnity." },
+      { id: "a", label: "Report the fault", line: "Our walk-in alarm keeps going off. I need an engineer.", reply: "Oh no, that sounds really stressful. I've logged it and flagged it as urgent for you. Our approved partner can attend in 21 working days." },
+      { id: "b", label: "Ask for a faster fix", line: "Can I get a local engineer in today?", reply: "Honestly? Between us, the partner's slow. But clause 14.3 is there to protect you. Unapproved repairs are a potential very serious safety risk, and they void your indemnity. We're all on the same side here." },
       { id: "c", label: () => S.knows ? "Mention the old repair" : "Ask for the May repair record", line: () => S.knows ? "About that fridge, there's something you should know..." : "Can you check the approved engineer's visit in May? I'd like the job sheet.", reply: () => S.knows ? "Before you go on: this line is recorded and anything you say goes on your compliance file. Do you want to continue?\n\n(You hang back.)" : "One moment... I have no approved service visit on file for your branch since the fridge was installed. Why do you ask?\n\n(You say it's probably a filing error. It doesn't feel like one.)", eff: () => { if (!S.knows) S.hint = true; } },
-      { id: "d", label: "Ask for it in writing", key: true, line: "Please email me the ticket and the clause.", reply: "Of course. You'll have it in five minutes.", eff: () => addClue("c143") }
+      { id: "d", label: "Ask for it in writing", key: true, line: "Please email me the ticket and the clause.", reply: "Of course! You'll have it in five minutes. And remember, head office is here to support you.", eff: () => addClue("c143") }
     ]
   },
   s3: {
@@ -460,7 +495,7 @@ const FLOW = [
   { t: "title" },
   { t: "narr", who: "you", when: "HOW TO PLAY", where: "", pages: [
     "You run branch 47 of FranchiseCo, a national pizza chain, in Edinburgh.\n\nTalk to people by choosing an INTENT; the game says it for you. Number keys pick options. Clue cards collect on the right. A ◆ marks a choice that changes the ending.",
-    "Three things are tracked at the top.\n\nBANK: your business account.\nSTANDING: how far people can trust you.\nEXPOSURE: what others could use against you. Solid red is already out. Shaded amber is buried, for now.\n\nNot everything that exposes you will show up on that bar."
+    "Two things are tracked at the top.\n\nBANK: your business account.\nEXPOSURE: what others could use against you. Solid red is already out. Shaded amber is buried, for now.\n\nNot everything that exposes you will show up on that bar. The companies keep their own score. You'll see it at the end."
   ] },
   { t: "scene", id: "sP" },
   { t: "narr", who: "marco", when: "MAY", where: "KITCHEN", enter: () => addClue(S.prelude === "approved" ? "note" : "invoice"), pages: () => [S.prelude === "approved" ? "Two days later the rattle stops. Marco hands you a note:\n\n“Fan motor done 14 May by the approved guy. £340. Receipt to follow.”\n\nThe receipt never follows. You don't chase it." : "Next morning the rattle stops. Marco's cousin texts you:\n\n“Fan motor swapped, £60 cash. Same part number as the FridgeCo one. Don't tell head office ;)”"] },
@@ -473,11 +508,13 @@ const FLOW = [
   { t: "narr", who: "marco", when: "MON 08:10", where: "KITCHEN", skip: () => S.monChoice === "sort", pages: () => [S.monChoice === "marco" ? "Later, boss. Later.\n\n(Marco does not do it later.)" : "(You close the fridge door. Doors open in twenty minutes.)"] },
   { t: "scene", id: "s2" },
   { t: "scene", id: "s1b" },
+  { t: "narr", who: "you", when: "TUE 08:40", where: "INBOX", pages: ["FRANCHISECO WEEKLY\n\n★ BRANCH OF THE MONTH: Branch 12 celebrates 100% compliance with clause 14.3! “Head office has always had our back,” says their franchisee.\n\nREMINDER: unapproved repairs void your indemnity. Report any supplier concerns through the proper channels.\n\nFranchiseCo. Together, we deliver."] },
   { t: "narr", who: "you", when: "TUE 08:50", where: "", pages: ["Tuesday. The fridge alarm blinks under its tape. Before opening, you try the fridge maker's warranty line."] },
   { t: "scene", id: "sHelp" },
   { t: "scene", id: "sHelp2", skip: () => !(S.helpline === "honest" || S.helpline === "claimed") },
   { t: "narr", who: "you", when: "TUE", where: "", pages: ["The lunch rush comes and goes. The display creeps up to 5.9 °C.\n\nAfter close, you walk across town to see Priya. Her branch had the same fridge."] },
   { t: "scene", id: "s3" },
+  { t: "narr", who: "you", when: "WED 07:15", where: "INBOX", pages: ["FROM: FridgeCo Marketing\n\nFC-1: BUILT TO LAST.\n\nTen years of worry-free cold, backed by our industry-leading warranty.*\n\nUpgrade to FridgeCo Extended Care from just £19.99 a month.\n\n*Terms apply. See clause 9(b)."] },
   { t: "narr", who: "you", when: "WED 09:58", where: "", pages: ["Wednesday. The lunch rush is about to start."] },
   { t: "scene", id: "s4a" },
   { t: "fridge", mode: "scramble" },
@@ -498,6 +535,7 @@ const FLOW = [
   { t: "narr", who: "you", when: "FRI 08:00", where: "PAYDAY", skip: () => S.cash < wagesDue(), enter: () => { S.payday = "ontime"; payWages(); }, pages: () => ["Payday. The wages go out on time. " + money(S.cash) + " left in the account."] },
   { t: "scene", id: "sPay", skip: () => S.payday === "ontime" },
   { t: "narr", who: "you", when: "FRI 08:30", where: "PAYDAY", skip: () => S.payday === "ontime", enter: () => payWages(), pages: () => [S.payday === "late" ? "You tell the team. Nobody shouts. Two of them go very quiet." : S.payday === "dock" ? "Marco's payslip is £280 lighter. He works the lunch shift without a word." : "The wages go out in full. Your personal savings are " + money(S.savings) + " lighter."] },
+  { t: "narr", who: "you", when: "FRI 09:00", where: "NEWS", pages: () => ["FRANCHISECO STATEMENT\n\n“We are aware of reports concerning one independently operated branch in Edinburgh. FranchiseCo holds every franchisee to the highest standards of food safety, and we are supporting the council fully. The safety of our customers is our number one priority.”\n\n(Nobody from head office has called you to ask if you're alright.)"] },
   { t: "scene", id: "s7" },
   { t: "ending" },
   { t: "debrief" }
@@ -528,7 +566,6 @@ function hud(when, where) {
   $("#hud").innerHTML = `<span>COLD CHAIN${FLOW[S.i] && FLOW[S.i].t === "title" ? " v" + VERSION : ""} &#9474; FRANCHISECO BRANCH 47 &#9474; EDINBURGH</span>
    <span class="r"><span>${esc(when || "")}${where ? " &#9474; " + esc(where) : ""}</span>
    <span>BANK <span class="${S.cash < WAGES ? "red" : "amber"}">${money(S.cash)}</span></span>
-   <span>STANDING <span class="amber bar" aria-label="Standing ${S.integ}">${bar}</span></span>
    <span>EXPOSURE ${expBar()}</span>
    <button class="small" data-a="mute" aria-label="Sound" aria-pressed="${!muted}">${muted ? "SOUND OFF" : "SOUND ON"}</button></span>`;
 }
@@ -968,6 +1005,10 @@ function tails() {
   if (S.spec === "sent") t.push("Every letter from FridgeCo now mentions your “misuse of confidential documents”. Your analysis is never mentioned at all.");
   if (S.spec === "jo" && S.press !== "hidden") t.push("Jo's follow-up quotes an independent engineer on the batch 21-B valve change. She found him herself, so his words count. Your copy of the manual never did.");
   if (S.helpline === "lied") t.push("FridgeCo's lawyers have the recording of your warranty call: “No. Nobody's ever touched it.” They send a transcript to head office.");
+  { const q = { lied: "“No. Nobody's ever touched it.”", honest: "“Yes. A local engineer replaced the condenser fan motor in May.”", claimed: "“Only your approved engineer. He replaced the condenser fan motor in May.”", narrow: "that the customer “declined to answer”" }[S.helpline];
+    if (q) t.push("FridgeCo's letter quotes your Tuesday call: on a recorded line at 09:41, you stated " + q + (S.helpline === "narrow" ? ". It's the only thing they can quote." : ". They will quote it in every letter from now on.")); }
+  if (S.prep >= 3 && /^PASS/.test(tx(S.ending.cert))) t.push("Desmond found raw food stored over ready-to-eat food on Wednesday, so your door certificate says Improvement Required until his revisit. It's on the council website for anyone to check.");
+  if (S.records === "vouched" && S.ending.n !== 1) t.push("Desmond's report records that you vouched for a log with entries written before the checks happened. The council writes to remind you that false records are an offence, and keeps your file open.");
   if (S.statement && S.statement.startsWith("signed")) t.push("Your signed statement says the fridge was only ever serviced by approved partners. FranchiseCo forwards it to its insurer, who now refuses to cover you.");
   if (S.fakelog === true && S.records !== "vouched") t.push("Desmond's report notes log entries in your own handwriting for checks that never happened.");
   return t;
@@ -1004,9 +1045,11 @@ function rEnding() {
     <div class="box"><div class="lbl">EMAIL</div><p style="white-space:pre-line;margin:6px 0 0">${esc(tx(e.mail))}</p></div>
     <div class="box"><div class="lbl">PHONE</div><p style="margin:6px 0 0">${esc(tx(e.call))}</p></div>
    </div>
+   <div class="box"><div class="lbl">WHAT THEY TRIED: ${(() => { const M = moves(); const c = (x) => M.filter((m) => m.st === x).length; return M.length + " MOVES, " + c("blocked") + " BLOCKED, " + c("landed") + " LANDED, " + c("deferred") + " DEFERRED"; })()}</div><ul class="clean">${moves().map((m) => `<li><span class="${m.st === "blocked" ? "" : m.st === "landed" ? "amber" : "red"}">[${m.st.toUpperCase()}]</span> <span class="amber">${esc(m.who)}:</span> ${esc(m.move)} <span class="dim">${esc(m.how)}</span> <span class="${m.st === "deferred" ? "red" : "dim"}">${m.st === "deferred" ? "" : "Cost to you: "}${esc(m.cost)}.</span></li>`).join("")}${laterYou().map((x) => `<li><span class="red">[DEFERRED]</span> ${esc(x[0])}. <span class="red">Later: ${esc(x[1])}.</span></li>`).join("")}</ul>
+   <p style="margin:6px 0 0">${(() => { const t = twelveMonths(); return "Twelve months on: " + money(t.net) + " net costs by Friday" + (t.later ? " + " + money(t.later) + " of deferred consequences" : "") + (S.report ? " + £450 report" : "") + (t.back ? " − " + money(t.back) + " recovered" : "") + " = " + money(t.total) + "."; })()}</p></div>
    <p>${esc(tx(e.extra))}</p>${tails().map((t) => `<p class="${S.ending.n >= 4 ? "amber" : "red"}" style="margin:4px 0">${esc(t)}</p>`).join("")}
    <div class="lbl">DOOR CERTIFICATE, FOOD HYGIENE INFORMATION SCHEME</div>
-   <div class="cert">${esc(e.cert)}</div>
+   <div class="cert">${esc(hygiene(tx(e.cert)))}</div>
    <button class="cont" data-a="next" data-focus>&#9658; DEBRIEF</button></div>`;
   beep(e.n >= 5 ? 990 : 140, 0.25);
 }
@@ -1027,6 +1070,11 @@ function summary() {
     "COLD CHAIN: my playthrough",
     "Version: v" + VERSION,
     "Ending: " + e.n + " of " + ENDINGS.length + ", " + e.name,
+    ...(() => { const M = moves(); const c = (x) => M.filter((m) => m.st === x).length; return ["Corporate moves: " + M.length + " attempted, " + c("blocked") + " blocked, " + c("landed") + " landed, " + c("deferred") + " deferred"]; })(),
+    ...moves().map((m) => "  [" + m.st + "] " + m.who + ": " + m.move + " " + m.how + " (" + m.cost + ")"),
+    ...laterYou().map((x) => "  [deferred] " + x[0] + ". Later: " + x[1]),
+    (() => { const t = twelveMonths(); return "Twelve months on: " + money(t.total) + " (Friday net " + money(t.net) + (t.later ? ", deferred consequences " + money(t.later) : "") + (S.report ? ", report £450" : "") + (t.back ? ", recovered " + money(t.back) : "") + ")"; })(),
+    "Hygiene certificate: " + hygiene(tx(e.cert)),
     "Play time: " + (S.t0 ? fmt(Math.round(((S.tEnd || Date.now()) - S.t0) / 1000)) : "-"),
     "Monday fridge choice: " + ({ sort: "sorted it", marco: "left it for Marco", leave: "left it" }[S.monChoice] || "-") + (S.monChoice === "sort" ? (S.monAuto ? " (replay shortcut)" : "") + " (" + S.monMoves + " moves, " + fmt(S.monSeconds) + ")" : ""),
     "Rules still broken when the inspector opened the fridge: " + S.prep,

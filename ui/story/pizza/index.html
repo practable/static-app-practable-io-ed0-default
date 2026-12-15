@@ -220,6 +220,7 @@ function fresh() {
 }
 let S = fresh();
 function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
+const VERSION = "0.8.1";
 const WAGES = 2400;
 const wagesDue = () => WAGES - (S.marco === "agreed" ? 280 : 0);
 const tx = (v) => (typeof v === "function" ? v() : v);
@@ -576,6 +577,7 @@ function rTitle() {
   ██████  ██████  ███████ ██████       ██████ ██   ██ ██   ██ ██ ██   ████</pre>
 <p>Five days. One failing fridge. A franchise that bans repairs, a fridge maker with a loophole, an inspector who reads logs with a ruler, and a reporter who wants the truth, including yours.</p>
 <p class="dim">About 20 to 30 minutes. Every person, company and product in this game is fictional. The stories behind them are real.</p>
+<p class="dim small" style="text-align:center">v${VERSION}</p>
 <button class="cont" data-a="start" data-focus style="align-self:center">&#9658; PRESS START</button>
 </div>`;
 }
@@ -1023,6 +1025,7 @@ function summary() {
   const e = S.ending;
   return [
     "COLD CHAIN: my playthrough",
+    "Version: v" + VERSION,
     "Ending: " + e.n + " of " + ENDINGS.length + ", " + e.name,
     "Play time: " + (S.t0 ? fmt(Math.round(((S.tEnd || Date.now()) - S.t0) / 1000)) : "-"),
     "Monday fridge choice: " + ({ sort: "sorted it", marco: "left it for Marco", leave: "left it" }[S.monChoice] || "-") + (S.monChoice === "sort" ? (S.monAuto ? " (replay shortcut)" : "") + " (" + S.monMoves + " moves, " + fmt(S.monSeconds) + ")" : ""),

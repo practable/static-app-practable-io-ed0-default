@@ -220,7 +220,7 @@ function fresh() {
 }
 let S = fresh();
 function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
-const VERSION = "0.8.1";
+const VERSION = "0.8.2";
 const WAGES = 2400;
 const wagesDue = () => WAGES - (S.marco === "agreed" ? 280 : 0);
 const tx = (v) => (typeof v === "function" ? v() : v);
@@ -525,7 +525,7 @@ function expBar() {
 function hud(when, where) {
   const filled = Math.max(0, Math.min(10, 5 + S.integ));
   const bar = "█".repeat(filled) + "░".repeat(10 - filled);
-  $("#hud").innerHTML = `<span>COLD CHAIN &#9474; FRANCHISECO BRANCH 47 &#9474; EDINBURGH</span>
+  $("#hud").innerHTML = `<span>COLD CHAIN${FLOW[S.i] && FLOW[S.i].t === "title" ? " v" + VERSION : ""} &#9474; FRANCHISECO BRANCH 47 &#9474; EDINBURGH</span>
    <span class="r"><span>${esc(when || "")}${where ? " &#9474; " + esc(where) : ""}</span>
    <span>BANK <span class="${S.cash < WAGES ? "red" : "amber"}">${money(S.cash)}</span></span>
    <span>STANDING <span class="amber bar" aria-label="Standing ${S.integ}">${bar}</span></span>
@@ -577,7 +577,7 @@ function rTitle() {
   ██████  ██████  ███████ ██████       ██████ ██   ██ ██   ██ ██ ██   ████</pre>
 <p>Five days. One failing fridge. A franchise that bans repairs, a fridge maker with a loophole, an inspector who reads logs with a ruler, and a reporter who wants the truth, including yours.</p>
 <p class="dim">About 20 to 30 minutes. Every person, company and product in this game is fictional. The stories behind them are real.</p>
-<p class="dim small" style="text-align:center">v${VERSION}</p>
+<p class="amber" style="text-align:center">VERSION ${VERSION}</p>
 <button class="cont" data-a="start" data-focus style="align-self:center">&#9658; PRESS START</button>
 </div>`;
 }

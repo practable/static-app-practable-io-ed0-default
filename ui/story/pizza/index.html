@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Chain</title>
+<meta name="claude:search" content="A retro green-screen terminal game with 8-bit pixel portraits. The player runs a pizza franchise branch with a failing walk-in fridge, talks to characters by choosing intents, solves a sliding-tile fridge puzzle, a temperature-log puzzle and an evidence puzzle, and reaches one of six endings. A food-safety and engineering-ethics teaching game.">
+<meta name="description" content="Cold Chain: a retro food-safety and engineering-ethics game. Five days to get a failing fridge past the inspector.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#050805; --panel:#081008; --panel2:#0d160d; --fg:#33ff66; --dim:#1f9a45; --amber:#ffcc44;
+  --red:#ff7b7b; --redbg:#2a0b0b; --cyan:#66d9ff; --orange:#ff9944;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:'VT323','Courier New',monospace;font-size:22px;line-height:1.15}
+body{min-height:100vh}
+#crt{max-width:1240px;margin:0 auto;padding:14px 16px 28px;min-height:100vh;
+  background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0,rgba(0,0,0,.22) 1px,transparent 1px,transparent 3px);}
+button{font-family:inherit;font-size:inherit;color:var(--fg);background:transparent;border:1px solid var(--fg);padding:6px 12px;cursor:pointer;line-height:1.1;text-align:left}
+button:hover:not(:disabled){background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input{font-family:inherit;font-size:26px;background:var(--bg);color:var(--amber);border:1px solid var(--fg);padding:4px 8px;width:110px}
+.hud{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;border:2px solid var(--fg);padding:6px 12px;font-size:24px}
+.hud .r{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+h1.sr{font-size:inherit}
+.name h2.n{margin:0;font-weight:normal}
+h2.ptitle{margin:0;font-size:28px;font-weight:normal}
+#opts{margin-top:8px;border:1px solid var(--dim);padding:4px 10px;font-size:20px}
+#opts summary{cursor:pointer;color:var(--amber)}
+#opts label{display:flex;gap:8px;align-items:center;margin:6px 0}
+#opts input{width:auto}
+.kn{color:var(--amber)}
+.intents button.used:hover{background:var(--dim)!important;color:var(--bg)!important}
+.cards button:hover{background:#123012!important;color:var(--fg)!important}
+.cards button:hover .h{color:var(--amber)}
+.cards button.on:hover{background:#1c4a1c!important;color:var(--fg)!important}
+.tile.gap:hover{background:#163016!important;color:var(--fg)!important}
+.tile:hover:not(:disabled) .dim{color:var(--fg)}
+.item button.on:hover{background:var(--amber)!important;color:var(--bg)!important}
+.amber{color:var(--amber)} .dim{color:var(--dim)} .red{color:var(--red)} .cyan{color:var(--cyan)}
+.wrap{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;align-items:flex-start}
+.main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.side{flex:1 1 260px;border:2px solid var(--dim);padding:10px;display:flex;flex-direction:column;gap:6px;font-size:20px}
+.side h2{margin:0 0 4px;font-size:24px;font-weight:normal;color:var(--fg)}
+.side details{border-top:1px dashed var(--dim);padding:4px 0}
+.side summary{cursor:pointer;color:var(--amber)}
+.side .card{white-space:pre-wrap;color:var(--fg);padding:4px 0 2px 10px}
+.box{border:2px solid var(--fg);background:var(--panel);padding:12px 14px}
+.who{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+canvas.portrait{width:176px;height:176px;image-rendering:pixelated;border:2px solid var(--fg);background:var(--panel2);padding:6px}
+.name{display:flex;flex-direction:column;gap:2px;font-size:22px}
+.name .n{font-size:34px;color:var(--amber)}
+.dlg{min-height:150px;display:flex;flex-direction:column;gap:10px;font-size:24px}
+.dlg .you{color:var(--cyan)}
+.dlg p{margin:0;white-space:pre-line}
+.intents{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.intents button{font-size:24px;padding:8px 10px}
+.intents button.used{border-style:dashed;color:var(--dim)}
+.intents button.key{border-width:2px}
+.lbl{color:var(--dim);font-size:20px}
+.cont{align-self:flex-start;font-size:26px;border-width:2px;color:var(--amber);border-color:var(--amber)}
+.cont:hover{background:var(--amber)!important;color:var(--bg)!important}
+.title{text-align:center;padding:30px 10px;display:flex;flex-direction:column;gap:16px;align-items:center}
+.title pre{font-size:clamp(9px,1.6vw,19px);line-height:1;color:var(--fg);margin:0;text-shadow:0 0 6px rgba(51,255,102,.5)}
+.title p{max-width:760px;margin:0;font-size:24px}
+.fridgeWrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.fridge{display:grid;grid-template-columns:repeat(3,minmax(0,170px));gap:10px;border:2px solid var(--fg);padding:10px;background:#0a120a}
+.tile{height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:21px;padding:4px;background:#0d1a0d;border:2px solid var(--dim)}
+.tile .g{font-size:32px;white-space:pre}
+.tile.bad{border:3px solid #ff5555;background:var(--redbg)}
+.tile.adj{border-color:var(--amber)}
+.tile.gap{border:2px dashed var(--dim);background:var(--bg);color:var(--dim)}
+.tile.sel{outline:3px solid var(--cyan)}
+.tile:hover:not(:disabled){background:#163016!important}
+.tile.bad:hover{background:#3a1212!important}
+.rules{flex:1 1 220px;display:flex;flex-direction:column;gap:6px;font-size:21px}
+table.t{border-collapse:collapse;font-size:22px}
+table.t td,table.t th{border:1px solid var(--dim);padding:4px 10px;text-align:left;font-weight:normal}
+table.t th{color:var(--amber)}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover td{background:#123012}
+table.t tr.hit td{background:#3a2a00;color:var(--amber)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+fieldset.item{margin:0;min-width:0}
+fieldset.item legend{float:left;padding:0;max-width:60%}
+.item{border:1px solid var(--dim);padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item .b{display:flex;gap:6px}
+.item button.on{background:var(--fg);color:var(--bg);font-weight:bold}
+.item button.on::before{content:"\2713 "}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.cards button{min-height:92px;display:flex;flex-direction:column;gap:4px;font-size:21px}
+.cards button .h{color:var(--amber);font-size:23px}
+.cards button.on{background:#123012;border:2px solid var(--amber)}
+.cards button.on .h{color:var(--amber)}
+.cards button.hint{border:2px dashed var(--cyan)}
+pre.chart{margin:0;font-size:20px;line-height:1.05;color:var(--fg)}
+.endpanels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.endpanels .box{min-height:150px}
+.cert{font-size:40px;text-align:center;padding:14px;border:3px double var(--amber);color:var(--amber)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.gallery .g{border:1px dashed var(--dim);padding:8px;color:var(--dim);font-size:20px}
+.gallery .g.me{border:2px solid var(--amber);color:var(--amber)}
+.gallery .g b{display:block;font-weight:normal;font-size:24px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.small{font-size:19px}
+.bar{letter-spacing:1px}
+.toast{color:var(--amber)}
+ul.clean{margin:0;padding-left:22px}
+ul.clean li{margin:4px 0}
+@media (max-width:640px){
+  html,body{font-size:20px}
+  canvas.portrait{width:120px;height:120px}
+  .tile{height:auto;min-height:104px;font-size:17px}.tile .g{font-size:24px}
+  .intents,.cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="crt">
+  <h1 class="sr">Cold Chain</h1>
+  <div class="hud" id="hud"></div>
+  <details id="opts"><summary>OPTIONS</summary>
+    <label><input type="checkbox" id="optInstant"> Show text instantly (no typewriter)</label>
+    <label><input type="checkbox" id="optKeys"> Number-key shortcuts: press 1 to 9 to pick a choice</label>
+    <label><input type="checkbox" id="optAssist"> Assisted puzzles: easier swap mode and auto-sort available straight away</label>
+  </details>
+  <div id="status" class="sr" role="status" aria-live="polite"></div>
+  <div id="screen"></div>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   COLD CHAIN  -  a retro food-safety & engineering-ethics game
+   Single static file. No build step, no server, no tracking.
+   All people, companies and products are placeholders.
+   ============================================================ */
+
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const PREFS = (() => { try { return Object.assign({ instant: false, keys: true, assist: false }, JSON.parse(localStorage.getItem("coldchain_prefs") || "{}")); } catch (e) { return { instant: false, keys: true, assist: false }; } })();
+function savePrefs() { try { localStorage.setItem("coldchain_prefs", JSON.stringify(PREFS)); } catch (e) {} }
+function say(t) { const el = document.getElementById("status"); if (el) { el.textContent = ""; setTimeout(() => { el.textContent = t; }, 30); } }
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let audioCtx = null, muted = false;
+function beep(f = 660, d = 0.05) {
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "square"; o.frequency.value = f; g.gain.value = 0.03;
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+  } catch (e) {}
+}
+
+// ---------- pixel portraits (16x16, left half mirrored) ----------
+const PAL = {
+  ".": "#0d160d", k: "#0a0f0a", h: "#7a5230", H: "#1c1c2a", s: "#e3a877", S: "#a8673f", g: "#bfe6ff", c: "#2f5f9a",
+  w: "#e8efe8", l: "#33ff66", y: "#ffcc44", m: "#4a2a14", j: "#f2f2f2", n: "#d23c3c", b: "#b3263a", r: "#c0505a",
+  a: "#3d8a5a", G: "#566b56", p: "#7e57c2", t: "#2a8a8a", f: "#ff9944", d: "#8a8a8a", B: "#9fb5c8"
+};
+const ART = {
+  desmond: ["........","....kkkk","...khhhh","...khsss","...kssss","...kgggs","...kgkgs","...kssss","...ksskk","....ksss",".....kss","...cccww","..cccwlw",".ccccwwy",".cccccww",".ccccccc"],
+  marco:   ["...wwwww","..wwwwww","..wwwwww","...wwwww","...kkkkk","...kssss","...ksskk","...kssss","...ksmmm","....ksss",".....kss","...jjjnn","..jjjjjn",".jjjjjjj",".jjjjjjj",".jjjjjjj"],
+  kendra:  ["........","....HHHH","...HHHHH","..HHHHHH","..HHssss","..HHssss","..HHskks","..HHssss","..HHsssr","...Hksss",".....kss","...bbbbw","..bbbbbw",".bbbbbbw",".bbbbbbw",".bbbbbbb"],
+  priya:   ["........","....HHHH","...HHHHH","..HHSSSS","..HSSSSS","..HSSkkS","..HSSSSS","..HSSSrr","..HHkSSS","..HH.kSS","..HH..kS","...aaaaa","..aaaaaa",".Gaaaaaa",".Gaaaaaa",".GGGGGGG"],
+  jo:      ["....pppp","...ppppp","..pppppp","..yyyyyy","..hsssss","..ssssss","..sskkss","..ssssss","...sssrr","...kssss","....ksss","..ffffff","...ttttt","..tttttt",".ttttttt",".ttttttt"],
+  fridge:  ["........","..kkkkkk","..kBBBBB","..kBBBBB","..kBBBdd","..kBBBBB","..kkkkkk","..kBBBBB","..kBBBBB","..kBBBdd","..kBBBBB","..kBBBBB","..kBBBBB","..kkkkkk","...k....","........"],
+  support: ["........","....kkkk","...kHHHH","..dkHHss","..dkssss","..dksksk","..dkssss","...kssss","...kssrr","...dksss","....ddss","...ttttt","..tttttt",".ttttttt",".ttttttt",".ttttttt"],
+  you:     ["........","....kkkk","...kHHHH","...kHHss","...kssss","...kskss","...kssss","...kssss","...ksskk","....ksss",".....kss","...aaaaa","..aaaaaa",".aaaaaaa",".aaaaaaa",".aaaaaaa"]
+};
+function drawPortrait(canvas, who) {
+  const rows = ART[who] || ART.fridge, ctx = canvas.getContext("2d");
+  canvas.width = 16; canvas.height = 16;
+  rows.forEach((half, y) => {
+    const row = half + half.split("").reverse().join("");
+    for (let x = 0; x < 16; x++) { ctx.fillStyle = PAL[row[x]] || PAL["."]; ctx.fillRect(x, y, 1, 1); }
+  });
+}
+const PEOPLE = {
+  marco:   { n: "MARCO", r: "HEAD CHEF", s: "Branch 47 kitchen" },
+  kendra:  { n: "KENDRA", r: "FRANCHISE COMPLIANCE", s: "FranchiseCo head office" },
+  desmond: { n: "DESMOND", r: "ENV. HEALTH OFFICER", s: "City of Edinburgh Council" },
+  priya:   { n: "PRIYA", r: "FRANCHISEE", s: "The branch across town" },
+  jo:      { n: "JO", r: "INVESTIGATIVE REPORTER", s: "Local news site" },
+  support: { n: "AGENT 4471", r: "FRIDGECO WARRANTY LINE", s: "Calls are recorded" },
+  fridge:  { n: "SYSTEM", r: "WALK-IN FRIDGE FC-1", s: "Serial 21B-0877" },
+  you:     { n: "YOU", r: "FRANCHISEE, BRANCH 47", s: "FranchiseCo" }
+};
+
+// ---------- clue cards ----------
+const CLUES = {
+  note:     { t: "Marco's repair note", b: "“Fan motor done 14 May by the approved guy. £340. Receipt to follow.”\n\n(No receipt ever came.)" },
+  invoice:  { t: "Fan invoice (text message)", b: "14 May, from Marco's cousin:\n“Fan motor swapped, £60 cash. Same part number as the FridgeCo one. Don't tell head office ;)”" },
+  brochure: { t: "FridgeCo brochure", b: "“FC-1: built to last. 10-year compressor warranty.*”\n*Terms and conditions apply." },
+  log:      { t: "Marco's log sheet", b: "MON 3.0  TUE 3.0  WED 3.0  THU 3.0\nFRI 3.0  SAT 3.0  SUN 3.0\nAll °C. All the same blue pen. Filled in on Monday morning." },
+  c143:     { t: "Clause 14.3 (franchise agreement)", b: "“Equipment may be serviced only by FranchiseCo approved partners. Any unapproved repair voids the franchisee's indemnity.”" },
+  c9b:      { t: "Clause 9(b) (FridgeCo warranty)", b: "“This warranty does not cover failure caused by servicing by anyone other than an authorised agent.”" },
+  bulletin: { t: "FridgeCo service bulletin + serial plate", b: "INTERNAL. Issued: FEBRUARY.\nFC-1 compressors, serials 21B-0400 to 21B-1150: premature valve wear, progressive loss of capacity.\nDistribution: authorised agents only.\n\nYour fridge's serial plate: 21B-0877." },
+  corrected:{ t: "Corrected log", b: "Display reads 3.0 °C low.\nTrue temperature above 8 °C since Mon 15:00.\nHigh-risk stock binned." },
+  history:  { t: "Logger history", b: "Average compressor run-time per day:\nJAN 9h  FEB 9h  MAR 13h  APR 15h\nMAY 17h  JUN-DEC 19h" },
+  email:    { t: "Leaked FridgeCo email", b: "“Batch 21-B field failures are within tolerance. Deny under 9(b) wherever third-party access is recorded. Do not send the bulletin to franchise accounts.”" }
+};
+
+// ---------- game state ----------
+const START_GRID = ["PR", "MZ", "CH", "PP", "SA", "MU", "RC", "DO", null];
+const HIRED_START = ["PR", "SA", "PP", "MZ", "RC", "CH", "DO", null, "MU"];
+const WARM = 2; // top-right slot of the hired fridge sits at 9 C (failing door seal)
+function fresh() {
+  return {
+    i: 0, integ: 0, ilog: [], clues: ["brochure"], prelude: null, knows: false, hint: false, exp: [], used: {}, unlocked: {},
+    grid: START_GRID.slice(), monChoice: null, monMoves: 0, monSeconds: 0,
+    prep: null, scramMoves: 0, records: null, press: null, inspector: null,
+    tempErrors: 0, evErrors: 0, ending: null,
+    fakelog: null, spec: null, check: null, specErrors: 0, helpline: null, statement: null, cash: 3400, clog: [], savings: 0, grid2: HIRED_START.slice(), hiredMoves: 0
+  };
+}
+let S = fresh();
+function addClue(id) { if (!S.clues.includes(id)) { S.clues.push(id); flash = "NEW CLUE CARD: " + CLUES[id].t; } }
+const WAGES = 2400;
+const tx = (v) => (typeof v === "function" ? v() : v);
+function expose(amt, why, st, tag) { S.exp.push({ amt, why, st, tag: tag || "" }); if (st !== "hidden") { flash = (flash ? flash + "  " : "") + "EXPOSURE +" + amt + (st === "out" ? " (OUT): " : " (BURIED): ") + why; beep(250, 0.07); } }
+function manifest(...tags) { S.exp.forEach((x) => { if (tags.includes(x.tag) && x.st === "latent") { x.st = "out"; flash = (flash ? flash + "  " : "") + "EXPOSED: " + x.why; } }); }
+function expSum(st) { return S.exp.filter((x) => x.st === st).reduce((a, x) => a + x.amt, 0); }
+function money(n) { return (n < 0 ? "-" : "") + "£" + Math.abs(n).toLocaleString("en-GB"); }
+function cash(n, why) { S.cash += n; S.clog.push([n, why]); flash = "BANK " + (n > 0 ? "+" : "") + money(n) + ": " + why; beep(n > 0 ? 760 : 300, 0.06); }
+function discover() {
+  const day = FLOW[S.i].id === "sM2" ? "Thu" : "Mon";
+  S.knows = true; addClue("invoice"); integ(1, "Checked Marco's story about the repair (" + day + ")");
+  let pts = 0, claims = 0;
+  S.exp.forEach((x) => {
+    if (x.st !== "hidden") return;
+    x.st = "latent"; pts += x.amt;
+    if (x.tag === "marco") { x.why = "The May repair was a £60 cash job by Marco's cousin"; x.tag = "repair"; }
+    else if (x.tag === "claim") { x.why += " (you now know it was false)"; claims++; }
+  });
+  flash = "EXPOSURE +" + pts + " (BURIED): you now know the May repair was unapproved" + (claims ? ", and that " + claims + " thing" + (claims > 1 ? "s" : "") + " you said or signed about it " + (claims > 1 ? "were" : "was") + " false" : "");
+}
+function booked() { return S.visit === "paid" || S.helpline === "narrow" || S.helpline === "lied"; }
+function franchiseOutcome() {
+  const n = S.ending.n;
+  const base = { 1: "agreement terminated immediately", 2: "final warning under clause 14.3", 3: "formal warning", 4: "expansion frozen pending an open-ended compliance review", 5: "formal warning", 6: "no warning" }[n];
+  return base + (S.press === "honest" && n !== 1 ? "; agreement will not be renewed, because you went on record with a journalist after being told not to" : "");
+}
+function recovery() { return S.report ? 310 + (S.statement && S.statement.startsWith("signed") ? 0 : 420) : 0; }
+function payWages() {
+  const short = Math.max(0, WAGES - S.cash);
+  if (S.payday === "late") { S.clog.push([0, "Wages delayed to Monday", true]); S.wagesOwed = WAGES; return; }
+  let pay = WAGES;
+  if (S.payday === "dock") { pay -= 280; S.clog.push([0, "£280 deducted from Marco's wages", true]); }
+  S.cash -= pay; S.clog.push([-pay, "Wages", true]);
+  if (S.cash < 0) { S.savings = -S.cash; S.clog.push([S.savings, "Your own savings, to cover wages", true]); S.cash = 0; }
+}
+function costs() { return -S.clog.filter((c) => !c[2]).reduce((a, c) => a + c[0], 0); }
+function integ(n, why) { S.integ += n; S.ilog.push([n, why]); beep(n > 0 ? 880 : 220, 0.08); }
+let flash = "";
+
+// ---------- fridge model (rules R1, R2) ----------
+const FOOD = {
+  PR: { l: "RAW PRAWNS", g: "~(((°>", t: 2 }, MZ: { l: "MOZZARELLA", g: "( o o )", t: 0 }, CH: { l: "RAW CHICKEN", g: "=(___)>", t: 4 },
+  PP: { l: "PEPPERONI", g: "(o o o)", t: 0 }, SA: { l: "RAW SAUSAGE", g: "(=====)", t: 3 }, MU: { l: "MUSHROOMS", g: "^n^n^", t: 1 },
+  RC: { l: "RICOTTA", g: "[:::::]", t: 0 }, DO: { l: "DOUGH", g: "(  ~  )", t: 1 }
+};
+const TIERC = ["var(--fg)", "var(--cyan)", "var(--amber)", "var(--orange)", "var(--red)"];
+function violations(g, warm) {
+  const v = [];
+  if (warm !== undefined && g[warm]) v.push(["R3", warm, warm]);
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+    if (!g[i] || !g[j]) continue;
+    if (Math.floor(j / 3) > Math.floor(i / 3) && FOOD[g[i]].t > FOOD[g[j]].t) v.push(["R1", i, j]);
+  }
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+    const a = g[r * 3 + c], b = g[r * 3 + c + 1];
+    if (!a || !b) continue;
+    const ta = FOOD[a].t, tb = FOOD[b].t;
+    if ((ta >= 2 && tb === 0) || (tb >= 2 && ta === 0)) v.push(["R2", r * 3 + c, r * 3 + c + 1]);
+  }
+  return v;
+}
+
+// ---------- scenes ----------
+// intent: {id,label,line,reply,key?,choice?,needs?:[intentIds],eff?:fn}
+const SCENES = {
+  sP: {
+    who: "marco", when: "MAY, SEVEN MONTHS AGO", where: "KITCHEN",
+    open: "The walk-in fridge is rattling like a bag of spanners. Marco has his head round the back of it.\n\n“Condenser fan motor's going, boss.”",
+    intents: [
+      { id: "a", label: "Ask what the options are", line: "What are our options?", reply: "Head office's approved partner: £340 call-out, three weeks' wait if we're lucky. Or my cousin does fridges. Sixty quid cash, tomorrow, same part." },
+      { id: "b", label: "Check the franchise agreement", line: "(You dig out the franchise agreement and find clause 14.3.)", reply: "Aye, that's the one. Only their lot can touch the kit. Nobody checks, boss." },
+      { id: "c", label: "Pay for the approved engineer", choice: true, needs: ["a"], line: "Book the approved engineer. Put the £340 on the company card.", reply: "Approved guy. Leave it with me, boss.", eff: () => { S.prelude = "approved"; integ(1, "Paid for an approved repair (May)"); expose(2, "Marco's cousin did the repair for £60, not an approved engineer. Marco kept £280.", "hidden", "marco"); } },
+      { id: "d", label: "Get the cousin in, cash", choice: true, needs: ["a"], line: "Get your cousin. Sixty quid, and it stays between us.", reply: "Tomorrow morning. You won't regret it.", eff: () => { S.prelude = "cheap"; S.knows = true; integ(-1, "Paid cash for an unapproved repair (May)"); expose(2, "A cash repair that breaks clause 14.3", "latent", "repair"); } }
+    ]
+  },
+  s1: {
+    who: "marco", when: "MON 07:40", where: "KITCHEN",
+    open: "The walk-in fridge display reads 4.8 °C. Its alarm light is blinking; someone has taped over the buzzer. Marco is rolling dough.",
+    intents: [
+      { id: "a", label: "Ask what happened", line: "Why is the fridge alarm flashing?", reply: "Been doing that since Saturday. I taped the buzzer, it was driving the lads mad. Display says under five. Five is fine." },
+      { id: "b", label: "Check the log", line: "Show me this week's temperature log.", reply: "All done, boss, every day, three degrees.\n\n(The sheet is already filled in to Sunday, all in the same blue pen.)", eff: () => addClue("log") },
+      { id: "c", label: "Blame Marco", line: "You've let this go for two days?", reply: "You want someone to blame, blame the fridge head office made us buy.", eff: () => integ(-1, "Blamed Marco for the fridge (Mon)") },
+      { id: "d", label: "Look inside", key: true, line: "Let's see what's in there.", reply: "(The door opens on chaos: raw prawns and raw chicken on the top shelf, raw sausage next to the pepperoni, ricotta on the bottom.)\n\nIt's all in there. Somewhere." }
+    ]
+  },
+  s1b: {
+    who: "marco", when: "MON 14:00", where: "KITCHEN",
+    open: "Marco waves the temperature sheet at you. “Head office wants the logs uploaded by Friday. I've done this week already. Saves time.”",
+    intents: [
+      { id: "a", label: "Ask why it's pre-filled", line: "How can Sunday already be filled in? It's Monday.", reply: "It always says three. The fridge is always three. Nobody checks." },
+      { id: "b", label: "Ask how he checks", line: "When did you last use the probe?", reply: "Probe? The display's right there, boss." },
+      { id: "e", label: "Ask about last week", line: "And last week's sheet?", reply: "Same. Three, three, three. Uploaded Friday. Head office said thanks." },
+      { id: "f", label: "Ask about the May repair", show: () => !S.knows, line: "Who actually did the fan repair in May?", reply: () => S.hint ? "The approved guy, boss.\n\n(You tell him you can't find any record of an approved visit.)\n\nTheir system's rubbish. Everyone knows that." : "The approved guy, boss. Like you said." },
+      { id: "g", label: "Ask for the receipt", needs: ["f"], show: () => !S.knows, line: "Then show me the receipt. Today.", reply: "(Marco puts the dough down.)\n\nThere's no receipt. My cousin did it. Sixty quid, same part. I kept the rest. The lads hadn't been paid their overtime and I... I was going to tell you.\n\n(He forwards you his cousin's text.)", eff: () => discover() },
+      { id: "c", label: "Fill the gaps yourself", choice: true, needs: ["a"], line: "Give me the pen. If it's going to say three, it may as well look right.", reply: "Now you're talking, boss. Blue pen's in the drawer.", eff: () => { S.fakelog = true; integ(-2, "Filled in log entries yourself (Mon)"); expose(2, "Your handwriting on false log entries", "latent", "log"); } },
+      { id: "d", label: "Start a real log", choice: true, needs: ["a"], line: "Bin that sheet. From now on: probe twice a day, write it down when you do it, sign it.", reply: "Twice a day? ...Fine. But you're explaining it to head office.", eff: () => { S.fakelog = false; integ(1, "Started a real temperature log (Mon)"); } }
+    ]
+  },
+  sHelp: {
+    who: "support", when: "TUE 09:00", where: "PHONE: FRIDGECO WARRANTY LINE",
+    open: "Forty minutes of hold music. Then: “FridgeCo warranty support, you're speaking to agent 4471. This call is recorded for quality and training purposes.”",
+    intents: [
+      { id: "a", label: "Report the fault", line: "Our FC-1 walk-in is running warm. Serial 21B-0877. It's under warranty.", reply: "I understand your frustration. I can see the unit is within its warranty period. Before I book a visit: has anyone other than an authorised FridgeCo agent ever accessed or serviced the unit?" },
+      { id: "b", label: "Ask about known faults", line: "Are there any known problems with FC-1 compressors?", reply: "I'm not aware of any known issues with the FC-1, sir or madam. It's a very reliable unit." },
+      { id: "c", label: "Ask for a supervisor", line: "Can I speak to a supervisor?", reply: "Supervisors are not available on this line. Is there anything else I can help you with today?" },
+      { id: "d", label: () => S.knows ? "Tell the truth about the fan" : "Say an approved engineer did the fan", choice: true, needs: ["a"], line: () => S.knows ? "Yes. A local engineer replaced the condenser fan motor in May." : "Only your approved engineer. He replaced the condenser fan motor in May.", reply: () => S.knows ? "Thank you for your honesty. In that case clause 9(b) applies and the warranty is void. I can offer a chargeable visit in 21 working days. The call-out fee is £180, payable now. Would you like to book it?" : "I can't see an approved visit for that serial on our system. I'll add a note to your file. I can offer an assessment in 21 working days. The call-out fee is £180, payable now. Would you like to book it?", eff: () => { if (S.knows) { S.helpline = "honest"; integ(1, "Told the warranty line about the fan (Tue)"); expose(2, "Recorded admission of the cash repair", "out", "adm"); manifest("repair"); } else { S.helpline = "claimed"; integ(1, "Told the warranty line what you believed about the repair (Tue)"); expose(3, "A recorded claim of an approved repair that never happened", "hidden", "claim"); } } },
+      { id: "f", label: "Answer narrowly", choice: true, needs: ["a"], line: "The compressor is failing. I'd like an engineer to inspect it, and the full warranty terms by email, please.", reply: "I do need a yes or no for the record, sir or madam.\n\n(You repeat yourself.)\n\nVery well. I'll note that the customer declined to answer. An eligibility assessment is booked in 21 working days, and the terms will be emailed.", eff: () => { S.helpline = "narrow"; } },
+      { id: "e", label: "Say nobody touched it", choice: true, needs: ["a"], line: "No. Nobody's ever touched it.", reply: "Thank you. I've booked a free warranty assessment. Please note this call has been recorded.", eff: () => { S.helpline = "lied"; integ(-2, "Lied to the warranty line on a recorded call (Tue)"); expose(3, "A recorded denial on FridgeCo's warranty line", "latent", "denial"); } }
+    ]
+  },
+  sHelp2: {
+    who: "support", when: "TUE 09:20", where: "PHONE: FRIDGECO WARRANTY LINE",
+    open: "“So, would you like to book the chargeable visit? £180, payable now.”",
+    intents: [
+      { id: "a", label: "Ask what the visit includes", line: "What does the engineer actually do for £180?", reply: "The engineer will assess the unit and provide a quotation for any repairs. The assessment report is FridgeCo's property." },
+      { id: "b", label: "Book the visit (£180)", choice: true, line: "Book it. Here's my card.", reply: "Booked. Twenty-one working days. Thank you for calling FridgeCo.", eff: () => { S.visit = "paid"; cash(-180, "FridgeCo chargeable call-out fee"); } },
+      { id: "c", label: "Decline, ask for the refusal in writing", choice: true, line: "No visit. Email me the warranty refusal, with the clause you're relying on.", reply: "I'll request that for you. Allow ten working days. Is there anything else?", eff: () => { S.visit = "declined"; } }
+    ]
+  },
+  sPay: {
+    who: "marco", when: "FRI 08:00", where: "PAYDAY",
+    open: () => "Wages: " + money(WAGES) + ". The business account: " + money(S.cash) + ". You are " + money(WAGES - S.cash) + " short.\n\nMarco is hovering by the office door. “Everything alright for today, boss?”",
+    intents: [
+      { id: "a", label: "Ask Marco to wait", line: "Could the team wait until Monday?", reply: "Gaz's rent goes out today. Shona's got the wean. I'll tell them if you want, but they won't like it." },
+      { id: "b", label: "Use your own savings", choice: true, line: "Everyone gets paid in full today.", reply: "Cheers, boss.\n\n(You move the money from your personal savings. Nobody at head office asks how.)", eff: () => { S.payday = "savings"; } },
+      { id: "c", label: "Pay the team late", choice: true, line: "Wages go out on Monday. I'll tell everyone myself.", reply: "...Right. I'll put the kettle on before you do.", eff: () => { S.payday = "late"; integ(-1, "Paid the team late (Fri)"); expose(1, "A late-wages complaint from your staff", "out", "staff"); } },
+      { id: "d", label: "Dock Marco the £280 he kept", choice: true, show: () => S.prelude === "approved" && S.knows, line: "You kept £280 of the repair money. It comes off your pay.", reply: "You can't just do that, boss. I never signed anything saying you could.", eff: () => { S.payday = "dock"; integ(-1, "Docked Marco's pay without his agreement (Fri)"); expose(2, "An unlawful deduction from Marco's wages", "latent", "dock"); } }
+    ]
+  },
+  sK2: {
+    who: "kendra", when: "THU 09:00", where: "PHONE: HEAD OFFICE",
+    open: "Kendra calls before you've had coffee. “I see your shop is showing Improvement Required on the council website. Head office needs you to sign a short statement confirming all equipment has been maintained in line with clause 14.3. Legal will handle any press. Please don't speak to journalists.” A pause. “If you sign today, head office will cover the cost of your hire fridge.”",
+    intents: [
+      { id: "a", label: "Ask what if you refuse", line: "And if I don't sign?", reply: "Then head office can't stand behind you. Your indemnity would be void and your agreement would be under review." },
+      { id: "f", label: "Check the bank balance", line: "(You open the banking app while she waits.)", reply: () => "Hello? Are you still there?\n\n(Your banking app: balance " + money(S.cash) + ". Wages on Friday: " + money(WAGES) + "." + (S.cash < WAGES ? " You are " + money(WAGES - S.cash) + " short. Her offer would " + (S.cash + 420 >= WAGES ? "cover it." : "nearly cover it.") : "") + ")" },
+      { id: "b", label: "Ask about the 21-day wait", line: "Why does the approved partner take 21 days?", reply: "Their schedule is outside my control. They're paid per call-out under their contract with us, so they're very busy." },
+      { id: "c", label: "Mention the faulty batch", line: "FridgeCo has a bulletin about faulty FC-1 compressors. Did you know?", reply: "I'm not in a position to comment on supplier matters." },
+      { id: "d", label: "Sign the statement", choice: true, line: "Send it over. I'll sign.", reply: "Sensible. It's in your inbox. And remember: no journalists.", eff: () => { cash(420, "Head office refunds the hire fridge"); if (S.knows) { S.statement = "signed"; integ(-2, "Signed a false maintenance statement (Thu)"); expose(3, "A signed false maintenance statement", "latent", "statement"); } else { S.statement = "signed-unknowing"; integ(-1, "Signed head office's statement without checking the records (Thu)"); expose(3, "A signed maintenance statement that is false", "hidden", "claim"); } } },
+      { id: "e", label: "Refuse to sign", choice: true, line: () => S.knows ? "I won't sign something that isn't true." : "I won't sign anything until I've seen the service records myself.", reply: "That's your decision. It will be noted on your file.", eff: () => { S.statement = "refused"; integ(1, "Refused to sign the statement (Thu)"); expose(1, "Refusal noted on your compliance file", "out", "file"); } }
+    ]
+  },
+  s2: {
+    who: "kendra", when: "MON 11:00", where: "PHONE: HEAD OFFICE",
+    open: "You ring FranchiseCo head office. Kendra from franchise compliance picks up on the first ring.",
+    intents: [
+      { id: "a", label: "Report the fault", line: "Our walk-in alarm keeps going off. I need an engineer.", reply: "Logged. Our approved partner can attend in 21 working days." },
+      { id: "b", label: "Ask for a faster fix", line: "Can I get a local engineer in today?", reply: "Clause 14.3: equipment is serviced by approved partners only. Unapproved repairs create a potential very serious safety risk and void your indemnity." },
+      { id: "c", label: () => S.knows ? "Mention the old repair" : "Ask for the May repair record", line: () => S.knows ? "About that fridge, there's something you should know..." : "Can you check the approved engineer's visit in May? I'd like the job sheet.", reply: () => S.knows ? "Before you go on: this line is recorded and anything you say goes on your compliance file. Do you want to continue?\n\n(You hang back.)" : "One moment... I have no approved service visit on file for your branch since the fridge was installed. Why do you ask?\n\n(You say it's probably a filing error. It doesn't feel like one.)", eff: () => { if (!S.knows) S.hint = true; } },
+      { id: "d", label: "Ask for it in writing", key: true, line: "Please email me the ticket and the clause.", reply: "Of course. You'll have it in five minutes.", eff: () => addClue("c143") }
+    ]
+  },
+  s3: {
+    who: "priya", when: "TUE 21:30", where: "THE BRANCH ACROSS TOWN",
+    open: "Priya runs the other FranchiseCo branch. Her kitchen is tidier than yours. Her walk-in is a different brand, and a FridgeCo FC-1 sits in the yard under a tarpaulin.",
+    intents: [
+      { id: "a", label: "Ask about the dead fridge", line: "Is that an FC-1 out the back?", reply: "Died last summer. Ran warm for weeks, then the compressor seized. FridgeCo refused the warranty." },
+      { id: "b", label: "Ask why they refused", needs: ["a"], line: "On what grounds?", reply: "Clause 9(b). Void if serviced by anyone other than an authorised agent. I'd had a local engineer clean the condenser coil. That was enough for them.", eff: () => addClue("c9b") },
+      { id: "c", label: "Confide in her", needs: ["a"], line: () => S.knows ? "Someone swapped my condenser fan last spring. Cash job." : "We had the condenser fan replaced last spring. Approved engineer, though.", reply: () => S.knows ? "Then they've already got their excuse. Don't let them use it first." : "Approved? Have you seen the job sheet? There are two approved firms in Edinburgh, and neither of them turns up in under three weeks.", eff: () => { if (S.knows) integ(1, "Told Priya about the cash repair (Tue)"); else S.hint = true; } },
+      { id: "e", label: "Ask for advice", line: "What should I do before the council turns up?", reply: "Get your fridge in order now. They never phone ahead." },
+      { id: "d", label: "Ask what she isn't saying", key: true, needs: ["b"], line: "You're holding something back.", reply: "I signed something. I can't tell you anything.\n\n(She puts a folded sheet on the counter and goes to check the oven. On the way home you photograph your own fridge's serial plate.)", eff: () => addClue("bulletin") }
+    ]
+  },
+  s4a: {
+    who: "desmond", when: "WED 10:00", where: "SHOP COUNTER",
+    open: "Lunch prep is under way. A man in a council lanyard is standing at the counter.\n\n“City of Edinburgh Council, Environmental Health. We've had a complaint. I'd like to inspect your kitchen.”",
+    intents: [
+      { id: "a", label: "Ask for time", line: "Could you come back this afternoon?", reply: "Inspections are unannounced for a reason. Now, please." },
+      { id: "b", label: "Ask what this is about", line: "Is something wrong?", reply: "A customer reported stomach upset after a chicken and pesto pizza on Saturday. It may be nothing. My job is to find out whether it isn't." },
+      { id: "c", label: "Say the fridge is fine", line: "Our fridges are all fine.", reply: "Then your records will show me that.", eff: () => integ(-1, "Told the inspector the fridge was fine (Wed)") },
+      { id: "d", label: "Let him in", key: true, line: "Of course. Marco, put the kettle on.", reply: "(Marco steps between Desmond and the walk-in.)\n\nMARCO: Coffee first, inspector? Milk, sugar?" }
+    ]
+  },
+  s4b: {
+    who: "desmond", when: "WED 10:40", where: "KITCHEN",
+    open: "Desmond holds out his hand. “And the paper log, please.”\n\nMarco's sheet says 3.0 °C for every day this week, including Saturday and Sunday.",
+    intents: [
+      { id: "a", label: "Blame Marco", line: "My chef filled those in.", reply: "You're the food business operator. Food safety is your legal responsibility, not his.", eff: () => integ(-1, "Blamed Marco for the log (Wed)") },
+      { id: "b", label: "Vouch for the log", choice: true, line: "Those are our records. They're accurate.", reply: () => "Today's entry says 3.0 °C and it's ten past ten. Saturday and Sunday are already filled in." + (S.fakelog ? " Some of these are in a different hand from the rest. Yours, I assume." : "") + " I'll note that you stand behind them.", eff: () => { S.records = "vouched"; integ(-2, "Vouched for a faked log (Wed)"); manifest("log"); expose(2, "Vouched for false records to the inspector", "out", "vouch"); } },
+      { id: "c", label: "Admit the log is unreliable", choice: true, line: "I don't trust that sheet. Use the logger and the probe readings.", reply: () => S.fakelog ? "Including the entries you wrote yourself? ...Thank you for saying so. That's going in my notes too." : (S.fakelog === false ? "Thank you. And you've kept a real one since Monday afternoon? Good. That's what I want to see." : "Thank you. That's the most useful thing anyone's said this morning."), eff: () => { S.records = "honest"; integ(1, "Admitted the log was unreliable (Wed)"); manifest("log"); expose(1, "Admitted unreliable records to the inspector", "out", "adm"); } }
+    ]
+  },
+  s5: {
+    who: "jo", when: "WED 15:00", where: "PHONE: JO",
+    open: "Your phone rings. Jo, a freelance reporter, has the council's public hygiene results open: your shop now shows IMPROVEMENT REQUIRED.",
+    intents: [
+      { id: "a", label: "Ask what she knows", line: "What have you got on FridgeCo?", reply: "Four franchisees in Edinburgh with dead FC-1s, none will go on record, and this.\n\n(She reads from a leaked FridgeCo email.)", eff: () => addClue("email") },
+      { id: "b", label: "Ask to be left out", line: "Can you keep my shop out of it?", reply: "If your fridge is in the story, it's in the story. If someone else touched it, FridgeCo will say so first, and louder." },
+      { id: "c", label: "Offer an anonymous tip", line: "I'll help, off the record.", reply: "Off the record helps me find things. It doesn't help me print them." },
+      { id: "e", label: "Threaten her", line: "Print my name and I'll sue.", reply: "Noted. I'll be accurate. That's my defence.", eff: () => integ(-1, "Threatened the reporter (Wed)") },
+      { id: "d", label: "Ask for 48 hours", key: true, line: "Give me two days to pull my evidence together.", reply: "Deal. If you can show the compressor was failing before anyone touched it, this is a story about FridgeCo, not you." }
+    ]
+  },
+  s6: {
+    who: "jo", when: "THU 18:00", where: "YOUR SHOP, AFTER CLOSE",
+    open: "Jo sits at the corner table with a recorder. Your evidence is spread out between you.",
+    intents: [
+      { id: "a", label: "Show the timeline", line: "FridgeCo's bulletin on my batch came out in February. My compressor started drifting in March.", reply: "So they knew before your fridge started failing. That's the story.\n\nOne question I have to ask: has anyone other than FridgeCo ever worked on that fridge?" },
+      { id: "b", label: "Ask her to cut the repair", line: "Do you have to mention the fan?", reply: "If I know about it, yes. But I'll print it as you told it, not as FridgeCo spins it." },
+      { id: "c", label: () => S.knows ? "Go on record, repair included" : "Go on record, approved repair included", choice: true, needs: ["a"], line: () => S.knows ? "Record this. I had the fan replaced by an unapproved engineer for sixty quid. Here's why that didn't break the compressor." : "Record this. An approved engineer replaced the fan in May. Here's why that didn't break the compressor.", reply: "Thank you. That's what makes the rest believable.", eff: () => { S.press = "honest"; integ(1, "Went on record about the repair (Thu)"); if (S.knows) { manifest("repair", "denial", "statement", "claim"); S.exp.forEach((x) => { if (x.tag === "claim") x.corrected = true; }); expose(2, "The cash repair, in print", "out", "adm"); } else expose(3, "A printed claim of an approved repair that never happened", "hidden", "claim"); } },
+      { id: "e", label: "Decline to discuss maintenance", choice: true, needs: ["a"], line: "I'll talk about the compressor defect and FridgeCo's bulletin. I'm not commenting on my shop's maintenance history.", reply: "That's your right. But I'll have to write that Branch 47 declined to say whether third-party repairs were done. FridgeCo will fill that gap for you.", eff: () => { S.press = "declined"; expose(1, "“Declined to comment” in print", "out", "press"); } },
+      { id: "d", label: "Deny any repair", choice: true, needs: ["a"], line: "Here's everything on FridgeCo. Nobody else has ever touched my fridge.", reply: () => (S.used.s6 && S.used.s6.b) ? "(Jo stops writing.)\n\nFive minutes ago you asked me not to mention the fan. Now nobody's touched it? I'm going to note both of those.\n\nIf FridgeCo has something I don't, they'll use it." : "(Jo writes it down.)\n\nOkay. If FridgeCo has something I don't, they'll use it. I'll be asking them.", eff: () => { S.press = "hidden"; integ(-2, "Denied the repair to the reporter (Thu)"); expose(3, "Told a reporter the fridge was never touched", (S.used.s6 && S.used.s6.b) ? "out" : "latent", "jo"); } }
+    ]
+  },
+  s7: {
+    who: "desmond", when: "FRI 10:00", where: "KITCHEN: REVISIT",
+    open: "The walk-in is empty and switched off; your stock is in a hired fridge. Desmond checks his probe in iced water before touching anything.\n\n“So. Your explanation, and your plan.”",
+    intents: [
+      { id: "a", label: "Show the new log", line: "We're on a hired fridge, probed twice a day, signed at the time.", reply: "Good. That's what a log is for." },
+      { id: "b", label: () => S.knows ? "Disclose the repair and the fault" : "Disclose the approved repair and the fault", choice: true, line: () => S.knows ? "The fridge has a known compressor fault. Last spring I had the fan swapped by an unapproved engineer. Here's my timeline." : "The fridge has a known compressor fault. Last spring an approved engineer swapped the fan. Here's my timeline.", reply: "My job is whether your food is safe, not your warranty. But your honesty and your records will be in my report.", eff: () => { S.inspector = "honest"; integ(1, "Told the inspector about the repair (Fri)"); if (S.knows) { manifest("repair", "claim"); S.exp.forEach((x) => { if (x.tag === "claim") x.corrected = true; }); expose(1, "Disclosed the repair to the regulator", "out", "adm"); } else expose(2, "Told the regulator about an approved repair that never happened", "hidden", "claim"); } },
+      { id: "c", label: "Leave out the repair", choice: true, line: "The fridge has a known compressor fault. Here's the evidence.", reply: "Fine. I'll take it at face value.\n\n(He writes for a long time.)", eff: () => { S.inspector = "hidden"; integ(-2, "Hid the repair from the inspector (Fri)"); expose(2, "Withheld the repair from the inspector", "latent", "insp"); } }
+    ]
+  }
+};
+
+SCENES.sM2 = {
+  who: "marco", when: "THU 10:40", where: "KITCHEN",
+  open: "The hired fridge is loaded. Marco is breaking down the delivery boxes, whistling.",
+  intents: [SCENES.s1b.intents.find((x) => x.id === "f"), SCENES.s1b.intents.find((x) => x.id === "g"),
+    { id: "k", key: true, label: "Get on with the day", line: "Right. Lunch prep.", reply: "On it, boss." }]
+};
+
+// ---------- flow ----------
+const FLOW = [
+  { t: "title" },
+  { t: "narr", who: "you", when: "HOW TO PLAY", where: "", pages: [
+    "You run branch 47 of FranchiseCo, a national pizza chain, in Edinburgh.\n\nTalk to people by choosing an INTENT; the game says it for you. Number keys pick options. Clue cards collect on the right. A ◆ marks a choice that changes the ending.",
+    "Three things are tracked at the top.\n\nBANK: your business account.\nSTANDING: how far people can trust you.\nEXPOSURE: what others could use against you. Solid red is already out. Shaded amber is buried, for now.\n\nNot everything that exposes you will show up on that bar."
+  ] },
+  { t: "scene", id: "sP" },
+  { t: "narr", who: "marco", when: "MAY", where: "KITCHEN", enter: () => addClue(S.prelude === "approved" ? "note" : "invoice"), pages: () => [S.prelude === "approved" ? "Two days later the rattle stops. Marco hands you a note:\n\n“Fan motor done 14 May by the approved guy. £340. Receipt to follow.”\n\nThe receipt never follows. You don't chase it." : "Next morning the rattle stops. Marco's cousin texts you:\n\n“Fan motor swapped, £60 cash. Same part number as the FridgeCo one. Don't tell head office ;)”"] },
+  { t: "narr", who: "you", when: "MON 07:30", where: "BRANCH 47, EDINBURGH", pages: [
+    "Seven months later. December.\n\nThe fridge has been quiet since May. Money is tight: the business account holds £3,400, and £2,400 of wages go out on Friday. Five people depend on that.\n\nYou have five days."
+  ] },
+  { t: "scene", id: "s1" },
+  { t: "fchoice" },
+  { t: "fridge", mode: "monday", skip: () => S.monChoice !== "sort" },
+  { t: "narr", who: "marco", when: "MON 08:10", where: "KITCHEN", skip: () => S.monChoice === "sort", pages: () => [S.monChoice === "marco" ? "Later, boss. Later.\n\n(Marco does not do it later.)" : "(You close the fridge door. Doors open in twenty minutes.)"] },
+  { t: "scene", id: "s2" },
+  { t: "scene", id: "s1b" },
+  { t: "narr", who: "you", when: "TUE 08:50", where: "", pages: ["Tuesday. The fridge alarm blinks under its tape. Before opening, you try the fridge maker's warranty line."] },
+  { t: "scene", id: "sHelp" },
+  { t: "scene", id: "sHelp2", skip: () => !(S.helpline === "honest" || S.helpline === "claimed") },
+  { t: "narr", who: "you", when: "TUE", where: "", pages: ["The lunch rush comes and goes. The display creeps up to 5.9 °C.\n\nAfter close, you walk across town to see Priya. Her branch had the same fridge."] },
+  { t: "scene", id: "s3" },
+  { t: "narr", who: "you", when: "WED 09:58", where: "", pages: ["Wednesday. The lunch rush is about to start."] },
+  { t: "scene", id: "s4a" },
+  { t: "fridge", mode: "scramble" },
+  { t: "narr", who: "desmond", when: "WED 10:10", where: "WALK-IN FRIDGE", pages: () => [verdictLine(), "Probe, please. Let's see if your thermometer is honest."] },
+  { t: "temp" },
+  { t: "scene", id: "s4b" },
+  { t: "narr", who: "desmond", when: "WED 10:50", where: "KITCHEN", pages: ["The fridge stays out of use until it holds 5 °C or below. I'm issuing a hygiene improvement notice, and your certificate will say IMPROVEMENT REQUIRED.\n\nI'll revisit on Friday. Bring me an explanation of this fault and a plan."] },
+  { t: "scene", id: "s5" },
+  { t: "evidence" },
+  { t: "narr", who: "you", when: "THU 08:55", where: "", enter: () => { cash(-500, "Lost trade since the notice went up"); cash(-420, "Hired fridge, one week, paid upfront"); flash = "BANK -£920: lost trade and the hired fridge"; }, pages: () => ["Thursday. The walk-in is switched off and empty. A hired fridge arrives at ten. The hire firm wanted £420 for the week, upfront.\n\nThe council website shows IMPROVEMENT REQUIRED. Takings are down about £500 since yesterday.\n\nBank balance: " + money(S.cash) + ". Wages on Friday: " + money(WAGES) + "."] },
+  { t: "scene", id: "sK2" },
+  { t: "fridge", mode: "hired" },
+  { t: "scene", id: "sM2", skip: () => S.knows },
+  { t: "narr", who: "you", when: "THU 13:30", where: "YOUR LAPTOP", pages: ["Lunch is dead. You can't stop thinking about the “premature valve wear” in FridgeCo's bulletin.\n\nA refrigeration forum thread links to an anonymous file-sharing mirror: “FC-1 full service manual. CONFIDENTIAL. Don't ask where from.”\n\nYou download it, along with every datasheet you can find for the parts inside. Your fridge was installed in July last year, 17 months ago."] },
+  { t: "spec" },
+  { t: "scene", id: "s6" },
+  { t: "narr", who: "you", when: "FRI 08:00", where: "PAYDAY", skip: () => S.cash < WAGES, enter: () => { S.payday = "ontime"; payWages(); }, pages: () => ["Payday. The wages go out on time. " + money(S.cash) + " left in the account."] },
+  { t: "scene", id: "sPay", skip: () => S.payday === "ontime" },
+  { t: "narr", who: "you", when: "FRI 08:30", where: "PAYDAY", skip: () => S.payday === "ontime", enter: () => payWages(), pages: () => [S.payday === "late" ? "You tell the team. Nobody shouts. Two of them go very quiet." : S.payday === "dock" ? "Marco's payslip is £280 lighter. He works the lunch shift without a word." : "The wages go out in full. Your personal savings are " + money(S.savings) + " lighter."] },
+  { t: "scene", id: "s7" },
+  { t: "ending" },
+  { t: "debrief" }
+];
+function verdictLine() {
+  const v = S.prep, wet = S.scramMoves > 0 ? "\n\nAnd someone has just been moving things. The shelves are still wet." : "";
+  if (v === 0) return "Raw at the bottom, chicken lowest, nothing raw touching ready-to-eat, room for air. Someone here knows what they're doing." + wet;
+  if (v <= 2) return "Mostly sensible. But this is a cross-contamination risk, and I'll note it." + wet;
+  return "Raw meat above ready-to-eat food, raw touching ready-to-eat on the same shelf. This goes in my report alongside whatever else I find." + wet;
+}
+function next() {
+  S.i++;
+  while (S.i < FLOW.length && FLOW[S.i].skip && FLOW[S.i].skip()) S.i++;
+  if (S.i < FLOW.length && FLOW[S.i].enter) FLOW[S.i].enter();
+  page = 0; view = {}; render(); window.scrollTo(0, 0);
+}
+let page = 0, view = {};
+
+// ---------- HUD ----------
+function expBar() {
+  const o = expSum("out"), l = expSum("latent"), N = 12;
+  const oc = Math.min(N, o), lc = Math.min(N - oc, l);
+  return `<span class="bar" aria-label="Exposure: ${o} out, ${l} buried"><span class="red">${"█".repeat(oc)}</span><span class="amber">${"▒".repeat(lc)}</span><span class="dim">${"░".repeat(N - oc - lc)}</span></span>`;
+}
+function hud(when, where) {
+  const filled = Math.max(0, Math.min(10, 5 + S.integ));
+  const bar = "█".repeat(filled) + "░".repeat(10 - filled);
+  $("#hud").innerHTML = `<span>COLD CHAIN &#9474; FRANCHISECO BRANCH 47 &#9474; EDINBURGH</span>
+   <span class="r"><span>${esc(when || "")}${where ? " &#9474; " + esc(where) : ""}</span>
+   <span>BANK <span class="${S.cash < WAGES ? "red" : "amber"}">${money(S.cash)}</span></span>
+   <span>STANDING <span class="amber bar" aria-label="Standing ${S.integ}">${bar}</span></span>
+   <span>EXPOSURE ${expBar()}</span>
+   <button class="small" data-a="mute" aria-label="Sound" aria-pressed="${!muted}">${muted ? "SOUND OFF" : "SOUND ON"}</button></span>`;
+}
+function side() {
+  return `<aside class="side" aria-label="Clue cards"><h2>CLUE CARDS (${S.clues.length})</h2>` +
+    S.clues.map((c) => `<details><summary>${esc(CLUES[c].t)}</summary><div class="card">${esc(CLUES[c].b)}</div></details>`).join("") +
+    `</aside>`;
+}
+function whoBlock(who) {
+  const p = PEOPLE[who];
+  return `<div class="who"><canvas class="portrait" data-who="${who}" role="img" aria-label="Pixel portrait of ${esc(p.n)}"></canvas>
+    <div class="name"><h2 class="n">${esc(p.n)}</h2><span>${esc(p.r)}</span><span class="dim">${esc(p.s)}</span></div></div>`;
+}
+function paintPortraits() { document.querySelectorAll("canvas.portrait").forEach((c) => drawPortrait(c, c.dataset.who)); }
+
+// ---------- render ----------
+function render() {
+  const st = FLOW[S.i];
+  const fn = { title: rTitle, narr: rNarr, scene: rScene, fchoice: rFChoice, fridge: rFridge, temp: rTemp, evidence: rEvidence, spec: rSpec, ending: rEnding, debrief: rDebrief }[st.t];
+  const a = document.activeElement, key = S.i + ":" + (view.stage || "");
+  const sameStep = key === lastKey && a && a.closest && a.closest("#screen");
+  const sel = (view.focusSel && key === lastKey) ? view.focusSel : sameStep ? (a.id ? "#" + a.id : ["a", "k", "v", "id"].filter((d) => a.dataset && a.dataset[d] !== undefined).map((d) => `[data-${d}="${a.dataset[d]}"]`).join("")) : "";
+  view.focusSel = "";
+  fn(st);
+  { const d = document.querySelector("#screen .dlg");
+    const ann = [d && d.querySelector("[data-tw]") ? d.innerText : "", ...[...document.querySelectorAll("#screen .toast")].map((e) => e.textContent), view.msg || ""].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    if (st.t !== "title" && ann && ann !== lastAnn) say(ann);
+    lastAnn = ann; }
+  paintPortraits();
+  typewrite();
+  lastKey = key;
+  const keep = sel ? document.querySelector("#screen " + sel) : null;
+  const f = keep || document.querySelector("#screen [data-focus]") || document.querySelector("#screen button");
+  if (f && st.t !== "title" && !tw.active) f.focus({ preventScroll: true });
+}
+let lastKey = "", kn = 0, lastAnn = "";
+
+function rTitle() {
+  hud("", "");
+  $("#screen").innerHTML = `<div class="title">
+<pre aria-label="Cold Chain">
+  ██████  ██████  ██      ██████       ██████ ██   ██  █████  ██ ███    ██
+ ██      ██    ██ ██      ██   ██     ██      ██   ██ ██   ██ ██ ████   ██
+ ██      ██    ██ ██      ██   ██     ██      ███████ ███████ ██ ██ ██  ██
+ ██      ██    ██ ██      ██   ██     ██      ██   ██ ██   ██ ██ ██  ██ ██
+  ██████  ██████  ███████ ██████       ██████ ██   ██ ██   ██ ██ ██   ████</pre>
+<p>Five days. One failing fridge. A franchise that bans repairs, a fridge maker with a loophole, an inspector who reads logs with a ruler, and a reporter who wants the truth, including yours.</p>
+<p class="dim">About 20 to 30 minutes. Every person, company and product in this game is fictional. The stories behind them are real.</p>
+<button class="cont" data-a="start" data-focus style="align-self:center">&#9658; PRESS START</button>
+</div>`;
+}
+
+function rNarr(st) {
+  const pages = typeof st.pages === "function" ? st.pages() : st.pages;
+  hud(st.when, st.where);
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock(st.who)}
+   <div class="box dlg"><p data-tw>${esc(pages[page])}</p></div>${flash ? `<p class="toast">${esc(flash)}</p>` : ""}
+   <button class="cont" data-a="narr" data-focus>&#9658; CONTINUE</button></div>${side()}</div>`;
+  view.pages = pages.length;
+  flash = "";
+}
+
+function rScene(st) {
+  const sc = SCENES[st.id];
+  hud(sc.when, sc.where);
+  const u = S.used[st.id] || {};
+  const last = view.last;
+  let dlg = `<p class="dim" data-tw>${esc(tx(sc.open))}</p>`;
+  if (last) {
+    const it = sc.intents.find((x) => x.id === last);
+    const rp = typeof it.reply === "function" ? it.reply() : it.reply;
+    dlg = `<p class="you">YOU: “${esc(tx(it.line))}”</p><p><span class="amber">${esc(PEOPLE[sc.who].n)}:</span> <span data-tw>${esc(rp)}</span></p>`;
+  }
+  const done = view.done;
+  let buttons = "";
+  if (!done) {
+    buttons = `<div class="lbl">CHOOSE AN INTENT &#9658; ${sc.intents.some((i) => i.choice) ? '<span class="amber">&#9670; = a choice that changes the ending</span>' : ""}</div><div class="intents">` +
+      (kn = 0, sc.intents).map((it, k) => {
+        const locked = it.needs && !it.needs.every((n) => u[n]);
+        if (locked || (it.show && !it.show())) return "";
+        const mark = it.choice ? "&#9670; " : "";
+        return `<button data-a="intent" data-id="${it.id}" class="${u[it.id] ? "used" : ""} ${it.key || it.choice ? "key" : ""}">${PREFS.keys ? `<span class="kn" aria-hidden="true">[${++kn}] </span>` : ""}${mark}${esc(tx(it.label))}</button>`;
+      }).join("") + `</div>`;
+  } else {
+    buttons = `<button class="cont" data-a="next" data-focus>&#9658; CONTINUE</button>`;
+  }
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock(sc.who)}
+    <div class="box dlg">${dlg}${flash ? `<p class="toast">${esc(flash)}</p>` : ""}</div>${buttons}</div>${side()}</div>`;
+  flash = "";
+}
+function pickIntent(id) {
+  const st = FLOW[S.i], sc = SCENES[st.id];
+  const it = sc.intents.find((x) => x.id === id);
+  S.used[st.id] = S.used[st.id] || {};
+  const first = !S.used[st.id][id];
+  S.used[st.id][id] = true;
+  if (first && it.eff) it.eff();
+  beep(520, 0.04);
+  view.last = id;
+  if (it.key || it.choice) view.done = true;
+  render();
+}
+
+// ---------- Monday fridge choice ----------
+function rFChoice() {
+  hud("MON 07:45", "WALK-IN FRIDGE");
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock("fridge")}
+  <div class="box dlg"><p>THE WALK-IN FRIDGE: three shelves, three slots each, one slot left empty so air can circulate.</p>
+  <p>Food is graded by RISK TIER. Two rules are on the door:</p>
+  <p><span class="amber">R1 RISK ORDER:</span> nothing on a higher shelf may be a higher tier than anything on a lower shelf, so raw juices can't drip onto safer food.<br><span class="amber">R2 NO TOUCHING:</span> raw meat or fish never sits directly beside ready-to-eat food on the same shelf.</p>
+  <p>Right now the fridge breaks both rules many times over. Sorting it properly will take a while.</p></div>
+  <div class="lbl">WHAT DO YOU DO?</div>
+  <div class="intents">
+   <button data-a="mon" data-v="sort" class="key">Sort it now</button>
+   <button data-a="mon" data-v="marco">Leave it for Marco</button>
+   <button data-a="mon" data-v="leave">Leave it, we open in 20 minutes</button>
+  </div></div>${side()}</div>`;
+}
+
+// ---------- fridge puzzle ----------
+const CHAT = [
+  "MARCO: Coffee, inspector? It's the good stuff.",
+  "MARCO: Milk? We've got... ah, the milk's in there. Black it is.",
+  "MARCO: Biscuit? Homemade. Well, home-bought.",
+  "MARCO: Terrible weather for August, eh? ...It's December. Right.",
+  "MARCO: Have you tried our garlic bread? On the house!",
+  "DESMOND: That's quite enough coffee. The fridge, please."
+];
+let timer = null;
+const SOLVED = { monday: ["RC", "PP", "MZ", "DO", "PR", "MU", null, "CH", "SA"], hired: ["MZ", "PP", null, "DO", "RC", "MU", "CH", "PR", "SA"] };
+const MINMOVES = { monday: 16, hired: 19 };
+function replayer() { try { return localStorage.getItem("coldchain_played") === "1"; } catch (e) { return false; } }
+function autoSort() {
+  const st = FLOW[S.i], g = fgrid(st);
+  SOLVED[st.mode].forEach((x, k) => { g[k] = x; });
+  if (st.mode === "hired") { S.hiredMoves += MINMOVES.hired; S.hiredAuto = true; } else { S.monMoves += MINMOVES.monday; S.monAuto = true; }
+  beep(880, 0.1); render();
+}
+const SLOT_T = [4.1, 4.3, 9.0, 3.8, 4.0, 4.2, 3.5, 3.6, 3.9];
+function fgrid(st) { return st.mode === "hired" ? S.grid2 : S.grid; }
+function fwarm(st) { return st.mode === "hired" ? WARM : undefined; }
+function fsecs(st) { return st.mode === "hired" ? (view.secs || 0) : S.monSeconds; }
+function rFridge(st) {
+  const mon = st.mode === "monday", hired = st.mode === "hired", timed = mon || hired;
+  if (!view.init) {
+    view.init = true; view.t0 = Date.now(); view.sel = -1; view.secs = 0;
+    if (!timed) {
+      view.moves = 6;
+      if (violations(S.grid).length === 0) { view.skipped = true; }
+    }
+    clearInterval(timer);
+    if (timed) timer = setInterval(() => { if (FLOW[S.i] === st) { const t = Math.round((Date.now() - view.t0) / 1000); view.secs = t; if (mon) S.monSeconds = t; const el = $("#ftime"); if (el) el.textContent = fmt(t); if (t === 120 || t === 180 || t === 240) render(); } else clearInterval(timer); }, 1000);
+  }
+  hud(mon ? "MON 07:50" : hired ? "THU 10:00" : "WED 10:02", hired ? "HIRED FRIDGE" : "WALK-IN FRIDGE");
+  if (view.skipped) {
+    $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock("marco")}<div class="box dlg"><p>Fridge is sorted, boss. I'll just make the coffee.</p></div>
+    <button class="cont" data-a="fdone" data-focus>&#9658; CONTINUE</button></div>${side()}</div>`;
+    return;
+  }
+  const g = fgrid(st), vs = violations(g, fwarm(st)), bad = new Set(), secs = fsecs(st);
+  vs.forEach((v) => { bad.add(v[1]); bad.add(v[2]); });
+  const gap = g.indexOf(null);
+  const swap = timed && (secs >= 240 || PREFS.assist) && view.swapMode;
+  const tmp = (k) => hired ? `<span class="${SLOT_T[k] > 8 ? "red" : "dim"} small">${SLOT_T[k].toFixed(1)} °C</span>` : "";
+  const tiles = g.map((id, k) => {
+    const adj = (Math.abs(k - gap) === 3) || (Math.abs(k - gap) === 1 && Math.floor(k / 3) === Math.floor(gap / 3));
+    if (!id) return `<button class="tile gap" data-a="tile" data-k="${k}" aria-label="Empty airflow gap, ${slotName(k)}${hired ? ", " + SLOT_T[k].toFixed(1) + " degrees" : ""}"><span class="g">   </span><span>AIRFLOW GAP</span>${tmp(k)}</button>`;
+    const f = FOOD[id];
+    const tags = vs.filter((v) => v[1] === k || v[2] === k).map((v) => v[0]);
+    const tag = tags.length ? "!" + [...new Set(tags)].join(" ") : "T" + f.t + " OK";
+    return `<button class="tile ${bad.has(k) ? "bad" : ""} ${adj && !swap ? "adj" : ""} ${view.sel === k ? "sel" : ""}" style="color:${TIERC[f.t]}" data-a="tile" data-k="${k}" aria-pressed="${swap ? view.sel === k : "false"}" aria-label="${f.l}, tier ${f.t}, ${slotName(k)}${hired ? ", " + SLOT_T[k].toFixed(1) + " degrees" : ""}${tags.length ? ", breaks rule " + [...new Set(tags)].join(" and ") : ", no rule broken"}${view.sel === k ? ", selected" : ""}${adj && !swap ? ", can slide into the gap" : ""}">
+      <span class="g">${esc(f.g)}</span><span>${f.l}</span><span class="${bad.has(k) ? "red" : "dim"}">${tag}</span>${tmp(k)}</button>`;
+  }).join("");
+  const solved = vs.length === 0;
+  let status, controls;
+  if (hired) {
+    status = `<span>MOVES: <span class="amber">${S.hiredMoves}</span></span><span>TIME: <span class="amber" id="ftime">${fmt(secs)}</span></span><span>RULES BROKEN: <span class="${solved ? "" : "red"}">${vs.length}</span></span>`;
+    controls = solved
+      ? `<p class="amber">Everything loaded. The warm slot is empty, raw at the bottom, nothing raw touching ready-to-eat.</p><button class="cont" data-a="fdone" data-focus>&#9658; CLOSE THE HIRED FRIDGE</button>`
+      : `<p><span class="amber">DRIVER:</span> “Door seal on that top-right corner's knackered, by the way. Reads nine degrees. Replacement's Monday.”</p>
+         ${replayer() || PREFS.assist || secs >= 120 ? `<div class="row"><button data-a="autosort">${replayer() ? "REPLAY SHORTCUT: " : ""}LET THE DRIVER LOAD IT</button></div>` : ""}
+         ${secs >= 240 || PREFS.assist ? `<div class="row"><button data-a="swapmode">${view.swapMode ? "SWAP MODE: ON" : "TURN ON SWAP MODE (easier)"}</button></div>` : ""}
+         <p class="small dim">Same rules as your walk-in, plus R3. This time you can't leave it half done: the stock has to go somewhere.${secs >= 180 ? " HINT: work the gap round to the top-right slot last. Get the raw chicken into a bottom corner early." : ""}${swap ? " SWAP MODE: click any two tiles to swap them." : ""}</p>`;
+  } else if (mon) {
+    status = `<span>MOVES: <span class="amber">${S.monMoves}</span></span><span>TIME: <span class="amber" id="ftime">${fmt(S.monSeconds)}</span></span><span>RULES BROKEN: <span class="${solved ? "" : "red"}">${vs.length}</span></span>`;
+    controls = solved
+      ? `<p class="amber">All rules met. Raw at the bottom, chicken lowest, nothing raw touching ready-to-eat.</p><button class="cont" data-a="fdone" data-focus>&#9658; CLOSE THE FRIDGE</button>`
+      : `<div class="row"><button data-a="fleave">LEAVE IT (save as it stands)</button>${replayer() || PREFS.assist ? `<button data-a="autosort">REPLAY SHORTCUT: SORT IT FOR ME</button>` : ""}${S.monSeconds >= 240 || PREFS.assist ? `<button data-a="swapmode">${view.swapMode ? "SWAP MODE: ON" : "TURN ON SWAP MODE (easier)"}</button>` : ""}</div>
+         <p class="small dim">Click a tile next to the gap to slide it.${S.monSeconds >= 180 ? " HINT: start by getting the raw chicken and raw sausage onto the bottom shelf." : ""}${swap ? " SWAP MODE: click any two tiles to swap them." : ""}</p>`;
+  } else {
+    status = `<span>MOVES LEFT: <span class="amber">${view.moves}</span></span><span>RULES BROKEN: <span class="${solved ? "" : "red"}">${vs.length}</span></span>`;
+    const line = CHAT[Math.min(6 - view.moves, CHAT.length - 1)];
+    controls = `<p class="amber">${esc(line)}</p>` + (view.moves > 0 && !solved
+      ? `<button data-a="fdone">DONE, LET HIM IN</button><p class="small dim">Desmond opens the door when your moves run out.</p>`
+      : `<button class="cont" data-a="fdone" data-focus>&#9658; DESMOND OPENS THE DOOR</button>`);
+  }
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">
+   <div class="row" style="justify-content:space-between"><h2 class="ptitle">${mon ? "MONDAY: SORT THE FRIDGE" : hired ? "THURSDAY: LOAD THE HIRED FRIDGE" : "WEDNESDAY: THE INSPECTOR IS AT THE COUNTER"}</h2><span class="row">${status}</span></div>
+   <div class="fridgeWrap"><div class="fridge" role="group" aria-label="Fridge: three shelves of three slots, read left to right, top shelf first">${tiles}</div>
+   <div class="rules"><span class="amber">FRIDGE DOOR</span>
+    <span>R1 RISK ORDER</span><span class="dim">Nothing on a higher shelf may be a higher tier than anything below it.</span>
+    <span>R2 NO TOUCHING</span><span class="dim">Raw meat or fish never beside ready-to-eat on the same shelf.</span>${hired ? `<span>R3 WARM SLOT</span><span class="dim">The 9 °C slot (failing door seal) must be the empty gap.</span>` : ""}
+    <span style="color:var(--fg)">T0 READY-TO-EAT</span><span class="cyan">T1 VEG / DOUGH</span><span class="amber">T2 RAW SEAFOOD</span><span style="color:var(--orange)">T3 RAW MINCE / SAUSAGE</span><span class="red">T4 RAW CHICKEN</span>
+   </div></div>${controls}${flash ? `<p class="toast">${esc(flash)}</p>` : ""}</div>${side()}</div>`;
+  flash = "";
+}
+function fmt(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+const SHELF = ["top", "middle", "bottom"], COL = ["left", "centre", "right"];
+function slotName(k) { return SHELF[Math.floor(k / 3)] + " shelf, " + COL[k % 3] + " slot"; }
+function tileClick(k) {
+  const st = FLOW[S.i], mon = st.mode === "monday", hired = st.mode === "hired", g = fgrid(st);
+  if (violations(g, fwarm(st)).length === 0) return;
+  if (!mon && !hired && view.moves <= 0) return;
+  if ((mon || hired) && view.swapMode && (fsecs(st) >= 240 || PREFS.assist)) {
+    if (view.sel < 0) { view.sel = k; render(); return; }
+    if (view.sel !== k) { const t = g[view.sel]; g[view.sel] = g[k]; g[k] = t; if (hired) S.hiredMoves++; else S.monMoves++; beep(600, 0.03); }
+    view.sel = -1; render(); return;
+  }
+  const gap = g.indexOf(null);
+  const adj = (Math.abs(k - gap) === 3) || (Math.abs(k - gap) === 1 && Math.floor(k / 3) === Math.floor(gap / 3));
+  if (!g[k] || !adj) { beep(150, 0.05); say(g[k] ? "Can't move " + FOOD[g[k]].l.toLowerCase() + ": it isn't next to the gap." : "That's the gap. Pick a food next to it."); return; }
+  const moved = FOOD[g[k]].l.toLowerCase();
+  g[gap] = g[k]; g[k] = null; beep(600, 0.03);
+  if (mon) S.monMoves++; else if (hired) S.hiredMoves++; else { view.moves--; S.scramMoves++; }
+  { const n = violations(g, fwarm(st)).length; view.focusSel = `[data-a="tile"][data-k="${gap}"]`; say("Moved " + moved + " to the " + slotName(gap) + ". " + (n ? n + " rule break" + (n > 1 ? "s" : "") + " left." : "All rules met.")); }
+  render();
+}
+function fridgeDone() {
+  const st = FLOW[S.i];
+  clearInterval(timer);
+  if (st.mode === "scramble") S.prep = violations(S.grid).length;
+  else if (st.mode === "hired") S.hiredSeconds = view.secs || 0;
+  else S.monLeft = violations(S.grid).length;
+  next();
+}
+
+// ---------- puzzle 2: temperature log ----------
+const LOGGER = [["Mon 07:00", 4.8], ["Mon 15:00", 5.4], ["Tue 07:00", 5.9], ["Tue 19:00", 6.1], ["Wed 10:00", 6.4]];
+const STOCK = [
+  ["Cooked chicken strips", "Mon 09:00", "bin", "Cooked chicken: warm since Mon 15:00, about 43 hours. Bin."],
+  ["Mozzarella", "Mon 11:00", "bin", "Mozzarella: warm since Mon 15:00. Bin."],
+  ["Raw chicken thighs", "Tue 07:00", "bin", "Raw chicken in since Tuesday morning: over a day above 8 °C. Bin."],
+  ["Opened pine-nut pesto", "Tue 18:00", "bin", "Opened pesto since Tuesday evening: about 16 hours warm. Bin."],
+  ["Sliced cooked ham", "Wed 05:30", "bin", "Ham went in at half five: 4 hours 45 minutes. Over four hours. Bin."],
+  ["Raw prawns", "Wed 06:30", "bin", "Prawns went in at half six: 3 hours 45 minutes warm. Raw seafood is high-risk and that's well over two hours. Bin."],
+  ["Dough balls", "Wed 08:00", "keep", "Raw dough isn't high-risk chilled food. Keep it, and move it."],
+  ["Washed salad leaves", "Wed 09:00", "keep", "Salad is ready-to-eat, so it counts, but it's been warm for an hour and a quarter. Under two hours: keep, move it, use it first."],
+  ["Unopened tins of tomatoes", "Mon 09:00", "keep", "Sealed tins are shelf-stable. They never needed the fridge. Keep."],
+  ["Ricotta tub", "no date label", "bin", "No label, so you don't know how long it's been warm. Unknown time means bin."]
+];
+function rTemp() {
+  hud("WED 10:15", "PROBE TEST");
+  if (!view.init) { view.init = true; view.stage = 1; view.t0 = Date.now(); view.msg = ""; view.calls = {}; }
+  const el = (Date.now() - view.t0) / 1000;
+  let body = "";
+  const say = view.msg ? `<p><span class="amber">DESMOND:</span> ${esc(view.msg)}</p>` : "";
+  if (view.stage === 1) {
+    body = `<p>STEP 1 OF 4: CHECK THE PROBE. You dip the probe in iced water: it reads <span class="amber">0.3 °C</span>. In boiling water: <span class="amber">99.6 °C</span>. Can you trust it?</p>${say}
+    <div class="intents"><button data-a="t1" data-v="ok">Yes: both within ±1 °C of 0 and 100</button><button data-a="t1" data-v="ice">No: iced water should read exactly 0.0</button><button data-a="t1" data-v="boil">No: boiling should read exactly 100.0</button></div>`;
+  } else if (view.stage === 2) {
+    const pre = el > 240 ? "3" : "";
+    body = `<p>STEP 2 OF 4: FIND THE DISPLAY OFFSET. The probe, pushed between two packs, reads <span class="amber">9.4 °C</span>. The fridge's own display reads <span class="amber">6.4 °C</span>.</p>
+    <p>How many degrees is the display under-reading? (true minus display)</p>${say}
+    <div class="row"><label for="off">OFFSET (°C):</label><input id="off" type="number" step="0.1" value="${esc(view.off !== undefined ? view.off : pre)}" data-focus><button data-a="t2">CHECK</button></div>
+    ${el > 120 ? `<p class="small dim">Hint from Desmond: “Your display and your probe disagree. Which one is in the food?”</p>` : ""}`;
+  } else if (view.stage === 3) {
+    body = `<p>STEP 3 OF 4: CORRECT THE LOGGER. The fridge's logger records the DISPLAY value. Add your +3.0 °C offset. Click the first reading where the TRUE temperature went above 8 °C.</p>${say}
+    <table class="t"><tr><th>Logger time</th><th>Display (°C)</th><th>True (°C)</th></tr>${LOGGER.map((r, k) => `<tr class="click" data-a="t3" data-k="${k}" tabindex="0"><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td class="dim">?</td></tr>`).join("")}</table>`;
+  } else if (view.stage === 4) {
+    body = `<p>STEP 4 OF 4: KEEP OR BIN.</p>
+    <p><span class="amber">RULE CARD:</span> Scots law gives chilled food no tolerance period above 8 °C, so FranchiseCo's house rule is cautious: high-risk food (cooked, ready-to-eat or raw meat and fish) that has been above 8 °C for 2 hours or more, or for an unknown time, is binned. Under 2 hours: move it to a working fridge and use it first. Count the warm time from when the item went in, or from Mon 15:00, whichever is later. Sealed tins and raw dough aren't high-risk.</p>
+    <p>It is now <span class="amber">Wed 10:15</span>. True temperature has been above 8 °C since <span class="amber">Mon 15:00</span>.</p>
+    <table class="t"><tr><th>Logger time</th><th>Display</th><th>True</th></tr>${LOGGER.map((r, k) => `<tr class="${k === 1 ? "hit" : ""}"><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td>${(r[1] + 3).toFixed(1)}</td></tr>`).join("")}</table>
+    ${say}<div class="items">${STOCK.map((s, k) => `<fieldset class="item" style="${view.wrong && view.wrong[k] ? "border-color:var(--red)" : ""}"><legend class="${view.wrong && view.wrong[k] ? "red" : ""}">${esc(s[0])}<br><span class="dim small">${s[1].startsWith("no") ? esc(s[1]) : "in since " + esc(s[1])}</span>${view.wrong && view.wrong[k] ? '<span class="sr"> (marked wrong)</span>' : ""}</legend><span class="b"><button data-a="t4" data-k="${k}" data-v="keep" class="${view.calls[k] === "keep" ? "on" : ""}" aria-pressed="${view.calls[k] === "keep"}" aria-label="Keep ${esc(s[0])}">KEEP</button><button data-a="t4" data-k="${k}" data-v="bin" class="${view.calls[k] === "bin" ? "on" : ""}" aria-pressed="${view.calls[k] === "bin"}" aria-label="Bin ${esc(s[0])}">BIN</button></span></fieldset>`).join("")}</div>
+    <button class="cont" data-a="t4go">&#9658; SHOW DESMOND</button>`;
+  } else {
+    body = `<p>All ten calls right. Desmond writes it down.</p><p><span class="amber">DESMOND:</span> Your display reads three degrees low because its sensor sits in the cold air off the evaporator, not in the food. Remember that.</p>${say}
+    <button class="cont" data-a="next" data-focus>&#9658; CONTINUE</button>`;
+  }
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock("desmond")}<div class="box dlg">${body}</div>${flash ? `<p class="toast">${esc(flash)}</p>` : ""}</div>${side()}</div>`;
+  flash = "";
+}
+function tWrong(msg) { S.tempErrors++; view.msg = msg; beep(180, 0.12); render(); }
+
+// ---------- puzzle 3: evidence ----------
+const EVID = [
+  { id: "history", h: "Logger history", d: "Compressor run-time rising since March", ok: true },
+  { id: "bulletin", h: "Service bulletin + serial plate", d: "Your serial 21B-0877 is inside the faulty batch", ok: true },
+  { id: "c9b", h: "Clause 9(b)", d: "“failure CAUSED BY servicing by anyone other than an authorised agent”", ok: true },
+  { id: "invoice", h: "Fan invoice", d: "Fan swapped 14 May, like-for-like part", why: "That dates your repair. It supports the timeline, but on its own it proves nothing about the compressor." },
+  { id: "email", h: "Leaked email", d: "Staff told to deny under 9(b)", why: "That's motive, not proof. I can't print a leak on its own." },
+  { id: "log", h: "Marco's log sheet", d: "3.0 °C every day", why: "That sheet is fiction. Leave it out." },
+  { id: "c143", h: "Clause 14.3", d: "Franchise repair ban", why: "That's the franchise contract, not the warranty." },
+  { id: "brochure", h: "FridgeCo brochure", d: "“10-year compressor warranty”", why: "That's marketing. Read the small print instead." }
+];
+const TL = [
+  ["FridgeCo issues its service bulletin", 1, "Read the bulletin card again: look at the issue date."],
+  ["Your compressor's run-time starts rising", 2, "January and February are both nine hours. When does the bar first jump?"],
+  ["The condenser fan is swapped", 4, "The fan invoice or Marco's repair note has the date."],
+  ["Run-time hits 19 hours a day", 5, "Find the first month at the top of the chart."]
+];
+function rEvidence() {
+  hud("WED 23:00", "YOUR FLAT: EVIDENCE");
+  if (!view.init) { view.init = true; view.stage = 1; view.sel = {}; view.msg = ""; view.t0 = Date.now(); }
+  const say = view.msg ? `<p><span class="amber">JO (in your head):</span> ${esc(view.msg)}</p>` : "";
+  let body = "";
+  if (view.stage === 1) {
+    const H = [9, 9, 13, 15, 17, 19, 19, 19, 19, 19, 19, 19], M = "JFMAMJJASOND";
+    const rows = [];
+    for (let lvl = 19; lvl >= 9; lvl -= 2) rows.push(String(lvl).padStart(2) + "h |" + H.map((h) => (h >= lvl ? "██" : "  ")).join(" "));
+    rows.push("    +" + "-".repeat(36));
+    rows.push("     " + M.split("").map((m) => m + " ").join(" "));
+    const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    body = `<p>PUZZLE 3: BUILD THE TIMELINE. This is a year of your fridge's logger: average compressor run-time per day. A healthy compressor runs about 9 hours a day.</p>
+    <pre class="chart" aria-label="Bar chart: run-time 9 hours in January and February, 13 March, 15 April, 17 May, then 19 hours June to December.">${esc(rows.join("\n"))}</pre>
+    <p>Put a month against each event. Your clue cards hold the dates the chart doesn't.</p>${say}
+    <table class="t">${TL.map((e, k) => `<tr><td>${esc(e[0])}</td><td><select id="tl${k}" aria-label="${esc(e[0])}"><option value="">--</option>${MON.map((m, j) => `<option value="${j}" ${view.tl && String(view.tl[k]) === String(j) ? "selected" : ""}>${m}</option>`).join("")}</select></td></tr>`).join("")}</table>
+    <button class="cont" data-a="e1">&#9658; CHECK THE TIMELINE</button>`;
+  } else if (view.stage === 2) {
+    const hint = (Date.now() - view.t0) / 1000 > 180;
+    body = `<p>Now pick the THREE cards that prove the compressor fault came first and that FridgeCo can't use clause 9(b) to refuse.</p>${say}
+    <div class="cards">${EVID.map((c) => `<button data-a="e2" data-id="${c.id}" class="${view.sel[c.id] ? "on" : ""} ${hint && c.id === "history" && !view.sel[c.id] ? "hint" : ""}" aria-pressed="${!!view.sel[c.id]}"><span class="h">${esc(c.h)}</span><span>${esc(c.d)}</span></button>`).join("")}</div>
+    <div class="row"><span>SELECTED: <span class="amber">${Object.keys(view.sel).filter((k) => view.sel[k]).length} / 3</span></span><button class="cont" data-a="e2go">&#9658; TEST THE ARGUMENT</button></div>`;
+  } else {
+    body = `<p>The argument holds:</p><ul class="clean"><li>FridgeCo's own bulletin about the batch was issued in February, before anything happened to your fridge.</li><li>The compressor's run-time was climbing two months <b>before</b> anyone touched the fan.</li><li>Your serial is inside the batch FridgeCo's own bulletin flags as faulty.</li><li>Clause 9(b) only excludes failure <b>caused by</b> third-party servicing. A like-for-like fan didn't wear out compressor valves.</li></ul>
+    <p class="dim">Engineer's footnote: a worn, noisy condenser fan can raise condensing pressure and load a compressor, so the fan isn't obviously innocent. The data answers it: the rise started before the fan got noisy. Good engineers raise the awkward question before the other side does.</p>
+    <button class="cont" data-a="next" data-focus>&#9658; CONTINUE</button>`;
+  }
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock("you")}<div class="box dlg">${body}</div></div>${side()}</div>`;
+}
+
+// ---------- puzzle 5: datasheets ----------
+const DOCS = [
+  { h: "FC-1 SERVICE MANUAL (LEAKED)", src: "Source: anonymous file-sharing mirror. Marked CONFIDENTIAL. Page 47 of 212.", b: "COMPRESSOR: hermetic reciprocating, refrigerant R290.\nSpeed 1,450 rpm. One discharge stroke per revolution.\n\nREVISION HISTORY, DISCHARGE REED VALVE\n Rev B (batches 19-A to 20-D): reed 0.20 mm.\n   Bending stress amplitude at rated condition: 540 MPa.\n Rev C (batch 21-B onwards): reed 0.15 mm.\n   Supplier change. Unit cost saving £1.10.\n   Bending stress amplitude at rated condition: 750 MPa.\n   Validation: 500 h bench test. PASSED.\n\nMAIN BEARING: plain bush, see bearing datasheet.\nREFRIGERANT CHARGE: 145 g R290." },
+  { h: "REED STEEL SV-12 DATASHEET", src: "Source: steel supplier's public website.", b: "Hardened spring steel for compressor reed valves.\n\nFATIGUE (stress amplitude vs cycles to failure)\n  900 MPa ......... 1 × 10^6 cycles\n  800 MPa ......... 3 × 10^7 cycles\n  750 MPa ......... 2 × 10^8 cycles\n  700 MPa ......... 8 × 10^8 cycles\n  620 MPa or less . no failure (endurance limit)\n\nDesign note: keep the stress amplitude below the endurance limit for any valve expected to exceed 10^9 cycles." },
+  { h: "CONDENSER FAN MOTOR FM-35", src: "Source: motor maker's public website.", b: "230 V, 35 W, 1,350 rpm, IP44.\nAmbient: up to 50 °C.\nRated life: 30,000 h." },
+  { h: "MAIN BEARING BUSH B-220", src: "Source: bearing maker's public website.", b: "Sintered bronze plain bush, oil-lubricated.\nRated L10 life at FC-1 rated load: 40,000 h.\nMaximum sliding speed: 4 m/s (FC-1 runs at 1.9 m/s)." },
+  { h: "R290 SAFETY DATA SHEET", src: "Source: gas supplier's public website.", b: "Propane (R290). Extremely flammable gas.\nFor this class of sealed commercial appliance, the maximum charge is 150 g per circuit.\nOdourless in refrigeration grade: use a leak detector." }
+];
+const PARTS = [
+  ["bearing", "Main bearing", "40,000 hours at 9 hours a day is over 12 years. That's not what's failing."],
+  ["reed", "Discharge reed valve (Rev C)", ""],
+  ["fan", "Condenser fan motor", "Same part number as the original, well within its rating. And it's the part FridgeCo wants you to blame."],
+  ["gas", "Refrigerant charge", "145 g is under the 150 g limit. Close, but compliant, and gas charge doesn't wear out valves."]
+];
+const LIFE = [["m1", "Within a month (around August last year)", "At 750 MPa the datasheet gives about 2 × 10^8 cycles. Divide by the cycles per day."], ["m8", "About 8 months (around March this year)", ""], ["y8", "About 8 years", "Check the units: 2 × 10^8 cycles at about 783,000 cycles a day is days, not years. (At Rev B's 540 MPa the reed would be below the endurance limit and shouldn't fail at all.)"]];
+const CONSULT = {
+  ai: ["Ask an AI chatbot", "AI CHATBOT: Your reasoning is consistent. 750 MPa is above the 620 MPa endurance limit, and about 2 × 10^8 cycles at roughly 783,000 a day comes to about 8 months. Caveats: I can't verify that this manual is genuine or current, the stress figure is FridgeCo's own, and this isn't a professional opinion. For a dispute you will need a qualified engineer's report."],
+  mate: ["Ask Marco's cousin, who “does fridges”", () => "MARCO'S COUSIN: Thin reeds? Aye, seen it loads. Cheap rubbish. Want me to have a look inside? Sixty quid." + (S.knows ? "\n\n(The one person FridgeCo would love to hear from is the man who did the unapproved repair.)" : "\n\n(He seems to know your fridge suspiciously well. And he has no qualifications anyone would accept.)")],
+  pro: ["Phone Priya's engineer contact", () => "INDEPENDENT CHARTERED REFRIGERATION ENGINEER: Your sums are right, and it's a classic. A cost-down change, validated with a 500-hour test. That's about 4 × 10^7 cycles, and you'd need 2 × 10^8 to see the failure.\n\nBut I won't put my name to anything based on a leaked manual, and neither will any engineer who wants to keep working. " + (booked() ? "A report that stands up means opening YOUR compressor after FridgeCo's assessment and measuring the reeds." : "A report that stands up means opening YOUR compressor and measuring the reeds. There's no FridgeCo assessment booked, so I'd invite them to a joint inspection first, so nobody can say we tampered with the evidence.") + " That's £450, and the report would take about a month."]
+};
+function rSpec() {
+  hud("THU 14:00", "YOUR LAPTOP");
+  if (!view.init) { view.init = true; view.stage = 1; view.doc = 0; view.msg = ""; }
+  const say = view.msg ? `<p class="amber">${esc(view.msg)}</p>` : "";
+  const d = DOCS[view.doc];
+  const fanNote = view.doc === 2 ? (S.knows ? "\n\n(Same part number as the motor Marco's cousin fitted in May.)" : "\n\n(Same part number as the motor fitted in May.)") : "";
+  const viewer = `<div class="row">${DOCS.map((x, k) => `<button class="small ${k === view.doc ? "on" : ""}" data-a="doc" data-k="${k}">${esc(x.h)}</button>`).join("")}</div>
+    <div class="box" style="margin-top:6px"><div class="lbl">${esc(d.h)}</div><p class="dim small" style="margin:4px 0">${esc(d.src)}</p><pre style="white-space:pre-wrap;margin:0;font:inherit">${esc(d.b + fanNote)}</pre></div>`;
+  let body = "";
+  if (view.stage === 1) {
+    body = `<p>PUZZLE 5: READ THE DATASHEETS. If these documents are genuine, one part inside your compressor looks under-designed. Which one?</p>${viewer}${say}
+    <div class="intents">${PARTS.map((x) => `<button data-a="sp1" data-v="${x[0]}">${esc(x[1])}</button>`).join("")}</div>`;
+  } else if (view.stage === 2) {
+    body = `<p>The Rev C reed flexes with a stress amplitude of 750 MPa, above the steel's 620 MPa endurance limit. So the datasheet predicts a finite fatigue life, not an indefinite one. Roughly when would it crack?</p><p class="small">Before it wore, your compressor ran about 9 hours a day. It was installed in July last year. Use the manual for cycles per day and the steel datasheet for cycles to failure.</p>${viewer}${say}
+    <div class="intents">${LIFE.map((x) => `<button data-a="sp2" data-v="${x[0]}">${esc(x[1])}</button>`).join("")}</div>`;
+  } else if (view.stage === 3) {
+    body = `<p>1,450 × 60 × 9 ≈ 783,000 cycles a day. 2 × 10^8 ÷ 783,000 ≈ 255 days: about 8 months after July last year, which is March this year. Your logger started climbing in <span class="amber">March</span>.</p>
+    <p>You now have a plausible explanation that fits your logger. It isn't proof: the manual is leaked, the stress figure is FridgeCo's own, and nobody has looked inside your compressor. And you run a pizza shop. You are not an engineer, and nobody has to listen to you. Who do you check it with? You only have time for one.</p>
+    <div class="intents">${Object.entries(CONSULT).map(([k, v]) => `<button data-a="sp3" data-v="${k}">${esc(v[0])}</button>`).join("")}</div>`;
+  } else if (view.stage === 4) {
+    body = `<p data-tw>${esc(tx(CONSULT[S.check][1]))}</p>
+    <p>What do you do with what you know?</p>
+    <div class="intents"><button class="key" data-a="sp4" data-v="sent">&#9670; Email your analysis to FridgeCo</button><button class="key" data-a="sp4" data-v="jo">&#9670; Tip off Jo</button><button class="key" data-a="sp4" data-v="kept">&#9670; Keep it to yourself</button>${S.check === "pro" ? `<button class="key" data-a="sp4" data-v="report">&#9670; Commission his £450 report</button>` : ""}</div>`;
+  } else {
+    const R = { sent: "FRIDGECO LEGAL: We do not accept technical claims from unqualified persons, or claims based on documents of unknown provenance. Please confirm how you obtained confidential FridgeCo material, and delete all copies.", jo: "JO: I can't print numbers from a leaked manual either. But now I know exactly what to ask, and who to find to say it on the record.", kept: "(You close the laptop. You think you know why your fridge died. On paper, thinking it changes nothing.)", report: () => "ENGINEER: Right. " + (booked() ? "I'll open your compressor after FridgeCo's assessment" : "I'll write to FridgeCo offering a joint inspection. If they don't reply in 14 days, I'll open your compressor with a witness present") + " and measure the reeds myself. I won't rely on that manual for anything. You'll have the report in about a month." };
+    body = `<p data-tw>${esc(tx(R[S.spec]))}</p>${flash ? `<p class="toast">${esc(flash)}</p>` : ""}<button class="cont" data-a="next" data-focus>&#9658; CONTINUE</button>`;
+    flash = "";
+  }
+  $("#screen").innerHTML = `<div class="wrap"><div class="main">${whoBlock("you")}<div class="box dlg">${body}</div></div>${side()}</div>`;
+}
+
+// ---------- endings ----------
+function lies() {
+  return [S.records === "vouched", S.fakelog === true, S.helpline === "lied", S.statement === "signed", S.press === "hidden", S.inspector === "hidden"].filter(Boolean).length;
+}
+const ENDINGS = [
+  { n: 1, name: "COVER-UP", how: "Hide the repair from the inspector, plus at least one more lie: a faked log, the warranty call, Kendra's statement or the reporter.",
+    test: () => S.inspector === "hidden" && lies() >= 2,
+    head: "FRANCHISEE HID BOTCHED REPAIR, SAYS FRIDGE MAKER", mail: "From: FridgeCo Legal\nWe have provided the press with evidence of unauthorised servicing of your unit. Your warranty claim is refused under clause 9(b).",
+    call: "KENDRA: Head office has reviewed your file. We are terminating your franchise agreement, effective immediately.", extra: "Desmond reopens the case over the false records. The council is considering prosecution. FridgeCo recalls nothing.", cert: "IMPROVEMENT REQUIRED" },
+  { n: 2, name: "SCOOPED", how: "Be honest with the inspector, but keep the repair from the reporter.",
+    test: () => S.press === "hidden",
+    head: "FRANCHISEE KEPT QUIET ABOUT CASH REPAIR", mail: "From: Jo\nFridgeCo gave your fan invoice to a rival paper the day before I published. My story ran second and weaker. The recall is stuck for months.",
+    call: "KENDRA: Final warning. One more breach of 14.3 and we terminate.", extra: "Desmond, who heard about the repair from you, passes the shop on a second revisit.", cert: "PASS (after second revisit)" },
+  { n: 3, name: "READ IT IN THE PAPER", how: "Keep the repair from the inspector, but tell no other lie. The story comes out anyway.",
+    test: () => S.inspector === "hidden",
+    head: "FRIDGE MAKER TOLD STAFF TO ‘DENY UNDER 9(b)’", mail: () => "From: FridgeCo Legal\nWithout prejudice: as a goodwill gesture, and without admission of liability, we will replace your compressor, conditional on a confidentiality agreement. Claims for stock, lost trade, call-out and hire costs are declined.",
+    call: () => S.press === "honest" ? "DESMOND: I read about your repair in the paper. You told a journalist before you told me. Expect more unannounced visits." : "DESMOND: FridgeCo's statement says your fridge was serviced by an unauthorised engineer. You stood in front of me on Friday and didn't mention it. Expect more unannounced visits.", extra: "Six months of extra inspections. Formal warning from FranchiseCo. Eight months later, after two more failures, FridgeCo recalls batch 21-B.", cert: "PASS (eventually)" },
+  { n: 4, name: "NO COMMENT", how: "Tell no lies anywhere, but decline to tell the reporter whether the fridge had been repaired.",
+    test: () => S.press === "declined" && lies() === 0,
+    head: "FRIDGE MAKER TOLD STAFF TO ‘DENY UNDER 9(b)’. BRANCH 47 DECLINED TO SAY IF ITS FRIDGE HAD BEEN REPAIRED", mail: "From: FridgeCo Legal\nWe note that Branch 47 declined to confirm whether unauthorised servicing took place. Pending investigation of suspected tampering, your warranty claim is rejected and our service review of batch 21-B is paused.",
+    call: "KENDRA: Head office is reviewing your branch's compliance. Your expansion application is frozen until the review concludes. I can't give you a timescale.", extra: () => S.report ? "Nine months on, the dispute is still open. The independent report got you a part-payment in March, without admission of liability, but FridgeCo is still “reviewing” everything else and head office's compliance review has no end date. They can wait longer than you can." : "Nine months on, you have spent more on fridge hire than a new fridge would have cost. FridgeCo's lawyers are still “reviewing your technical submission”. Nobody fires you, and nobody pays you. They can wait longer than you can.", cert: "PASS (Friday revisit)" },
+  { n: 5, name: "BRUISED BUT STANDING", how: "Honest with the inspector and no denial to the reporter, but the fridge wasn't ready on Wednesday, you told a lie somewhere, your standing dipped below zero, or you repeated Marco's story without checking it.",
+    test: () => !(S.prep === 0 && lies() === 0 && S.integ >= 0) || S.exp.some((x) => x.tag === "claim"),
+    head: "FRIDGE MAKER TOLD STAFF TO ‘DENY UNDER 9(b)’", mail: () => "From: FridgeCo Legal\nWithout prejudice: as a goodwill gesture, and without admission of liability, we will replace your compressor, conditional on a confidentiality agreement. Claims for stock, lost trade, call-out and hire costs are declined.",
+    call: () => S.knows && S.exp.some((x) => x.tag === "claim") ? "KENDRA: Formal warning. You put one account of that repair on record, then gave another once you found out the truth. Head office notes you corrected it yourself, but it's on your file." : S.knows ? "KENDRA: Formal warning for the unapproved repair. Head office notes you disclosed it yourself." : "KENDRA: Formal warning. You told people an approved engineer did that repair. We have no record of one. Head office is reviewing whether you misled us.", extra: () => S.knows && S.exp.some((x) => x.tag === "claim") ? "Desmond's report notes that you corrected your account of the repair once you checked it. FridgeCo's lawyers quote both versions in every letter. FridgeCo recalls batch 21-B eight months later." : S.knows ? "Desmond's report credits your honesty but notes poor day-to-day management. FridgeCo recalls batch 21-B eight months later." : "Desmond's report notes that your account of the May repair turned out to be wrong, and that you never checked it.", cert: "PASS (after second revisit)" },
+  { n: 6, name: "CLEAN HANDS, EMPTY TILL", how: "Sort the fridge before Wednesday, check what was done in your name, and never lie: not on the log, the warranty call, Kendra's statement, to the reporter or to the inspector.",
+    test: () => true,
+    head: "FRIDGE MAKER TOLD STAFF TO ‘DENY UNDER 9(b)’", mail: () => "From: FridgeCo Legal\nWithout prejudice: as a goodwill gesture, and without admission of liability, we will replace your compressor, conditional on a confidentiality agreement. Claims for stock, lost trade, call-out and hire costs are declined.",
+    call: "KENDRA: You passed your revisit, congratulations. Head office has noted your conduct.", extra: "PRIYA (text): Thank you. Eight months later, after two more failures and a follow-up story, FridgeCo recalls batch 21-B.", cert: "PASS (Friday revisit)" }
+];
+function settle() {
+  const n = S.ending.n;
+  if (n === 1) S.exp.forEach((x) => { if (x.st === "latent") x.st = "out"; });
+  if (n === 2) manifest("repair", "denial", "jo", "statement", "log");
+  if (n === 3) manifest("repair", "insp");
+  S.exp.forEach((x) => { if (x.st === "hidden") { x.st = "out"; x.revealed = true; } });
+  flash = "";
+}
+function tails() {
+  const t = [];
+  if (S.press === "honest" && S.ending.n !== 1) t.push("KENDRA (a week later): Head office asked you not to talk to journalists. You went on record anyway, and the story names our repair rules. Your franchise is up for renewal in four months, and we won't be renewing it.");
+  if (S.report) t.push("In January the independent report confirms cracked Rev C discharge reeds" + (S.visit === "declined" ? ", and FridgeCo's written refusal relies only on clause 9(b)" : "") + ". It's the first evidence FridgeCo can't wave away. In March they pay " + money(recovery()) + " for the stock binned because of the fault" + (recovery() > 310 ? " and the hire fridge" : "") + ", without admission of liability." + (S.prep > 0 ? " They won't pay the extra £250 lost to raw juices in your unsorted fridge: that was your doing, not theirs." : "") + " The report cost £450 and arrived a month after you needed it.");
+  if (S.ending && S.ending.n >= 4) t.push((S.ending.n === 4 ? "Staying careful cost you " : "Doing it right cost you ") + money(costs()) + " in stock, lost trade, call-outs, hire" + (S.report ? " and the report. Only " + money(recovery()) + " of that ever comes back." : ", and nobody is paying it back.") + (S.savings ? " " + money(S.savings) + " of that came out of your own savings to pay the wages." : ""));
+  if (S.prelude === "approved" && !S.knows) t.push("FridgeCo's service records show no approved visit to Branch 47, ever. Marco's cousin did the May job for £60, and Marco kept £280." + (S.exp.some((x) => x.tag === "claim") ? " Everything you said or signed about an “approved engineer” is now evidence against you. You believed it. Nobody else has to." : " You never found out, and luckily you never vouched for it."));
+  if (S.visit === "paid") t.push("FridgeCo's engineer finally visits in January. His report notes “valve wear consistent with batch 21-B”. The report is FridgeCo's property, and you never see it.");
+  if (S.payday === "late") t.push("The team got paid on Monday. Two of them are now looking for other jobs.");
+  if (S.payday === "dock") t.push("Marco takes advice. Deducting money from wages without written agreement is unlawful, and you have to pay the £280 back, with his trust.");
+  if (S.spec === "sent") t.push("Every letter from FridgeCo now mentions your “misuse of confidential documents”. Your analysis is never mentioned at all.");
+  if (S.spec === "jo" && S.press !== "hidden") t.push("Jo's follow-up quotes an independent engineer on the batch 21-B valve change. She found him herself, so his words count. Your copy of the manual never did.");
+  if (S.helpline === "lied") t.push("FridgeCo's lawyers have the recording of your warranty call: “No. Nobody's ever touched it.” They send a transcript to head office.");
+  if (S.statement && S.statement.startsWith("signed")) t.push("Your signed statement says the fridge was only ever serviced by approved partners. FranchiseCo forwards it to its insurer, who now refuses to cover you.");
+  if (S.fakelog === true && S.records !== "vouched") t.push("Desmond's report notes log entries in your own handwriting for checks that never happened.");
+  return t;
+}
+function getLog() { try { return JSON.parse(localStorage.getItem("coldchain_log") || "[]"); } catch (e) { return []; } }
+function runs() { return getLog().length; }
+function recordRun() {
+  const L = getLog();
+  L.push({ when: new Date().toISOString().slice(0, 16).replace("T", " "), n: S.ending.n, name: S.ending.name, standing: S.integ, out: expSum("out"), buried: expSum("latent"), bank: S.cash, savings: S.savings || 0, costs: costs(), recov: recovery(), time: S.t0 ? Math.round((S.tEnd - S.t0) / 1000) : 0, lines: summary().split("\n") });
+  try { localStorage.setItem("coldchain_log", JSON.stringify(L)); } catch (e) {}
+}
+function combined() {
+  const L = getLog(), found = [...new Set(L.map((r) => r.n))].sort();
+  const out = ["COLD CHAIN: combined report, " + L.length + " run" + (L.length > 1 ? "s" : ""), "Endings found: " + found.length + " of " + ENDINGS.length + " (" + found.map((n) => ENDINGS[n - 1].name).join(", ") + ")", ""];
+  L.forEach((r, k) => out.push("Run " + (k + 1) + " (" + r.when + "): ending " + r.n + " " + r.name + "; standing " + r.standing + "; exposure " + r.out + " out, " + r.buried + " buried; Friday bank " + money(r.bank) + ", own savings " + money(r.savings) + "; net costs " + money(r.costs) + (r.recov ? ", later recovered " + money(r.recov) : "") + "; play time " + fmt(r.time)));
+  if (L.length >= 2) {
+    out.push("", "WHAT CHANGED BETWEEN RUN 1 AND RUN 2");
+    const key = (l) => l.split(":")[0];
+    const a = Object.fromEntries(L[0].lines.filter((l) => l.includes(":") && !/^\s/.test(l)).map((l) => [key(l), l]));
+    L[1].lines.filter((l) => l.includes(":") && !/^\s/.test(l)).forEach((l) => { const k = key(l); if (a[k] !== undefined && a[k] !== l && !/^(Play time|COLD CHAIN)/.test(k)) out.push("- " + k + ": " + a[k].slice(k.length + 2) + "  ->  " + l.slice(k.length + 2)); });
+  }
+  out.push("", "FULL SUMMARIES");
+  L.forEach((r, k) => out.push("", "--- Run " + (k + 1) + " ---", ...r.lines));
+  return out.join("\n");
+}
+function rEnding() {
+  if (!S.ending) { try { S.prevSummary = localStorage.getItem("coldchain_last") || ""; } catch (e) {} S.ending = ENDINGS.find((e) => e.test()); S.tEnd = Date.now(); settle(); recordRun(); try { localStorage.setItem("coldchain_played", "1"); } catch (e) {} }
+  const e = S.ending;
+  hud("TWO WEEKS LATER", "");
+  $("#screen").innerHTML = `<div class="main" style="margin-top:14px">
+   <span style="font-size:34px" class="amber">ENDING ${e.n} OF ${ENDINGS.length}: ${esc(e.name)}</span>
+   <div class="endpanels">
+    <div class="box"><div class="lbl">NEWS SITE</div><p style="font-size:28px;margin:6px 0 0">${esc(tx(e.head))}</p></div>
+    <div class="box"><div class="lbl">EMAIL</div><p style="white-space:pre-line;margin:6px 0 0">${esc(tx(e.mail))}</p></div>
+    <div class="box"><div class="lbl">PHONE</div><p style="margin:6px 0 0">${esc(tx(e.call))}</p></div>
+   </div>
+   <p>${esc(tx(e.extra))}</p>${tails().map((t) => `<p class="${S.ending.n >= 4 ? "amber" : "red"}" style="margin:4px 0">${esc(t)}</p>`).join("")}
+   <div class="lbl">DOOR CERTIFICATE, FOOD HYGIENE INFORMATION SCHEME</div>
+   <div class="cert">${esc(e.cert)}</div>
+   <button class="cont" data-a="next" data-focus>&#9658; DEBRIEF</button></div>`;
+  beep(e.n >= 5 ? 990 : 140, 0.25);
+}
+
+const CASES = [
+  ["Marco's pre-filled log", "England, 2023", "A takeaway owner filled in temperature logs before the checks were done. It came out after a food-poisoning complaint; he pleaded guilty and was fined."],
+  ["Kendra and clause 14.3", "USA, 2022 and 2024", "A small maker of a repair add-on sued a fast-food franchisor and its equipment supplier, alleging they steered franchisees to costly approved repairs and called the add-on a “very serious safety risk”. The claims are allegations and are denied. In 2024 the US copyright regulator allowed third-party repair of such machines."],
+  ["FridgeCo's faulty batch", "USA, 2020", "Class actions alleged a large appliance maker knew its fridge compressors failed early. It settled in 2020 for about 1.55 million owners, without the claims being proven."],
+  ["Clause 9(b)", "USA, 2022", "In 2022 the consumer regulator made three manufacturers drop warranty terms that were void if anyone else repaired the product."],
+  ["The leaked email", "USA, 2015", "The owner of a peanut processor shipped products after positive salmonella tests. Nine people died. In 2015 he was sentenced to 28 years in prison."],
+  ["Jo's investigation", "England, 2017", "In 2017 an undercover TV and newspaper investigation filmed workers at a large poultry plant changing slaughter dates on chicken."],
+  ["Paying from your own savings", "UK, 1999 to 2024", "Between 1999 and 2015, more than 900 operators of branches in a national postal network were prosecuted over cash shortfalls that a faulty accounting system had produced. Many had first paid the shortfalls from their own savings. Most of the convictions were quashed by an Act of Parliament in 2024."],
+  ["Desmond", "England, 2023", "The council officer in the takeaway case spotted records completed before the checks were done."]
+];
+function summary() {
+  const e = S.ending;
+  return [
+    "COLD CHAIN: my playthrough",
+    "Ending: " + e.n + " of " + ENDINGS.length + ", " + e.name,
+    "Play time: " + (S.t0 ? fmt(Math.round(((S.tEnd || Date.now()) - S.t0) / 1000)) : "-"),
+    "Monday fridge choice: " + ({ sort: "sorted it", marco: "left it for Marco", leave: "left it" }[S.monChoice] || "-") + (S.monChoice === "sort" ? (S.monAuto ? " (replay shortcut)" : "") + " (" + S.monMoves + " moves, " + fmt(S.monSeconds) + ")" : ""),
+    "Rules still broken when the inspector opened the fridge: " + S.prep,
+    "Temperature-log mistakes: " + S.tempErrors + "; evidence mistakes: " + S.evErrors + "; datasheet mistakes: " + S.specErrors,
+    "Datasheets: checked with " + ({ ai: "an AI chatbot", mate: "Marco's cousin", pro: "a qualified engineer" }[S.check] || "-") + ", then " + ({ sent: "emailed FridgeCo", jo: "tipped off Jo", kept: "kept it quiet", report: "commissioned a £450 independent report" }[S.spec] || "-"),
+    "Hired fridge (Thu): " + (S.hiredAuto ? "driver loaded it" : S.hiredMoves + " moves") + ", " + fmt(S.hiredSeconds || 0),
+    "May repair: " + (S.prelude === "approved" ? "paid for an approved engineer" + (S.knows ? " (found out Marco's cousin did it)" : " (never found out Marco's cousin did it)") : "paid cash for Marco's cousin"),
+    "Warranty visit: " + ({ paid: "paid £180", declined: "declined, asked for the refusal in writing" }[S.visit] || "-"),
+    "Payday: " + ({ ontime: "paid on time", savings: "covered " + money(S.savings) + " from your own savings", late: "paid the team late", dock: "docked Marco £280" }[S.payday] || "-"),
+    "Monday log: " + (S.fakelog === true ? "filled in gaps yourself" : S.fakelog === false ? "started a real log" : "-"),
+    "Warranty call: " + (S.helpline === "honest" ? "told the truth about the fan" : S.helpline === "lied" ? "said nobody touched it" : S.helpline === "narrow" ? "answered narrowly, no admission" : S.helpline === "claimed" ? "said an approved engineer did it" : "-"),
+    "Kendra's statement: " + (S.statement === "signed" ? "signed, knowing it was false" : S.statement === "signed-unknowing" ? "signed, believing it was true" : S.statement === "refused" ? "refused" : "-"),
+    "Log in front of the inspector: " + (S.records === "honest" ? "admitted it was unreliable" : "vouched for it"),
+    "Reporter: " + (S.press === "honest" ? "went on record about the repair" : S.press === "declined" ? "declined to discuss maintenance" : "denied any repair"),
+    "Inspector: " + (S.inspector === "honest" ? "disclosed the repair" : "left out the repair"),
+    "Friday position: bank " + money(S.cash) + (S.wagesOwed ? " (with " + money(S.wagesOwed) + " of wages still owed)" : "") + "; net costs from the fault: " + money(costs()) + (S.savings ? "; own savings used for wages: " + money(S.savings) : ""),
+    "Franchise outcome: " + franchiseOutcome(),
+    "Later recoveries: " + (recovery() ? money(recovery()) + " from FridgeCo in March" : "none"),
+    "Exposure: " + expSum("out") + " out, " + expSum("latent") + " still buried" + (S.exp.some((x) => x.revealed) ? " (" + S.exp.filter((x) => x.revealed).reduce((a, x) => a + x.amt, 0) + " of it you never knew about)" : ""),
+    "Standing: " + S.integ,
+    ...S.ilog.map((x) => "  " + (x[0] > 0 ? "+" : "") + x[0] + "  " + x[1])
+  ].join("\n");
+}
+function rDebrief() {
+  try { localStorage.setItem("coldchain_last", summary()); } catch (e) {}
+  const e = S.ending, L = getLog(), found = [...new Set(L.map((r) => r.n))];
+  hud("DEBRIEF", "");
+  const prepTxt = S.monChoice === "sort"
+    ? `On Monday you sorted the fridge (${S.monMoves} moves, ${fmt(S.monSeconds)})${S.monLeft ? `, but left ${S.monLeft} rule${S.monLeft > 1 ? "s" : ""} broken` : ""}.`
+    : `On Monday you ${S.monChoice === "marco" ? "left the fridge for Marco" : "left the fridge"}.`;
+  $("#screen").innerHTML = `<div class="main" style="margin-top:14px">
+  <span style="font-size:34px">DEBRIEF</span>
+  ${runs() >= 2 || view.reveal ? `<div class="lbl">ENDINGS FOUND: ${found.length} OF ${ENDINGS.length}${found.length === ENDINGS.length ? ". ALL FOUND." : ". Optional: keep playing to find the rest."}</div>
+  <div class="gallery">${ENDINGS.map((x) => found.includes(x.n) || view.reveal ? `<div class="g ${x === e ? "me" : ""}"><b>${x.n}. ${esc(x.name)}${x === e ? " (THIS RUN)" : ""}${found.includes(x.n) ? "" : " (not found yet)"}</b>${esc(x.how)}</div>` : `<div class="g"><b>${x.n}. ???</b><span class="dim">Not found yet.</span></div>`).join("")}</div>
+  ${view.reveal ? "" : `<button class="small" data-a="reveal">SHOW ALL ENDINGS (tutor)</button>`}` : `<div class="box"><div class="lbl">BEFORE YOU PLAY AGAIN</div><p style="margin:6px 0 0">You reached ending ${e.n} of ${ENDINGS.length}. After your second run you can compare your decisions and outcomes. Other endings appear in the gallery as you discover them.</p>
+  <p class="dim" style="margin:6px 0 0">Write down first: On my first run I prioritised ______. This time I will prioritise ______. I predict this will change ______, because ______. Try changing only one or two decisions.</p>
+  <button class="small" data-a="reveal" style="margin-top:8px">SHOW ALL ENDINGS (tutor)</button></div>`}
+  <div class="box"><div class="lbl">PREPARATION REPORT</div><p style="margin:6px 0 0">${esc(prepTxt)} On Wednesday you had 6 moves and used ${S.scramMoves}. Desmond found ${S.prep} rule break${S.prep === 1 ? "" : "s"}. On Thursday you loaded the hired fridge in ${S.hiredMoves} moves.</p></div>
+  <div class="box"><div class="lbl">BANK, FRIDAY POSITION: started £3,400, ended ${money(S.cash)}</div><ul class="clean">${S.clog.map((x) => `<li><span class="${x[0] >= 0 ? "" : "red"}">${x[0] > 0 ? "+" : ""}${money(x[0])}</span> ${esc(x[1])}</li>`).join("")}</ul>${recovery() ? `<div class="lbl" style="margin-top:6px">LATER RECOVERIES</div><ul class="clean"><li>+${money(recovery())} from FridgeCo in March, after the independent report</li></ul>` : ""}</div>
+  <div class="box"><div class="lbl">EXPOSURE: ${expSum("out")} OUT, ${expSum("latent")} STILL BURIED</div><ul class="clean">${S.exp.map((x) => `<li><span class="${x.st === "out" ? "red" : "amber"}">+${x.amt} ${x.revealed ? "HIDDEN FROM YOU" : x.st === "out" ? "OUT" : "BURIED"}</span> ${esc(x.why)}</li>`).join("") || "<li class='dim'>Nothing anyone can use against you.</li>"}</ul></div>
+  <div class="box"><div class="lbl">STANDING: ${S.integ}</div><ul class="clean">${S.ilog.map((x) => `<li><span class="${x[0] > 0 ? "" : "red"}">${x[0] > 0 ? "+" : ""}${x[0]}</span> ${esc(x[1])}</li>`).join("") || "<li class='dim'>No changes to your standing.</li>"}</ul></div>
+  <div class="box"><div class="lbl">THE REAL STORIES BEHIND THE CHARACTERS (no names: what happened, where and when. Find the sources yourself.)</div><p class="small" style="margin:4px 0 6px">EVIDENCE EXERCISE: choose one case. Find a primary source, say whether it reports an allegation, a finding or a settlement, and explain one way the game differs from what is documented.</p><ul class="clean">${CASES.map((c) => `<li><span class="amber">${esc(c[0])}</span> <span class="dim">[${esc(c[1])}]</span> ${esc(c[2])}</li>`).join("")}</ul></div>
+  <div class="box"><div class="lbl">REFLECT</div><ul class="clean">
+   <li>What did you decide on Monday, and why? What would you do differently knowing the inspector comes unannounced?</li>
+   <li>Who in this story acted legally but badly?</li>
+   <li>You worked out why the compressor failed. Why couldn't you use it, and who could have?</li>
+   <li>Who controlled your options, and who carried the cost when those options failed?</li>
+   <li>Where did your standing and your exposure pull in opposite directions? Which one would you protect in a real job?</li>
+   <li>Did you check the work done in your name in May? What would a sensible check have looked like?</li>
+   <li>Being honest still cost you money here. Was it worth it, and what would have made it cheaper without lying?</li>
+   <li>What would you design into a commercial fridge so a fault can't be hidden (for example, tamper-proof data logging)?</li>
+   <li>When is it right to disclose your own mistake, and to whom first? Is declining to answer different from lying, and does it depend on who is asking?</li>
+   <li>The warranty agent and Kendra were both polite and stuck to their scripts. Which of their requests were reasonable, and which were traps?</li></ul></div>
+  <div class="box"><div class="lbl">YOUR RUNS ON THIS BROWSER (${L.length})</div>
+   <table class="t"><tr><th>Run</th><th>Ending</th><th>Standing</th><th>Exposure out / buried</th><th>Own savings</th><th>Net costs</th><th>Time</th></tr>${L.map((r, k) => `<tr class="${k === L.length - 1 ? "hit" : ""}"><td>${k + 1}</td><td>${r.n}. ${esc(r.name)}</td><td>${r.standing}</td><td>${r.out} / ${r.buried}</td><td>${money(r.savings)}</td><td>${money(r.costs)}${r.recov ? " (-" + money(r.recov) + " later)" : ""}</td><td>${fmt(r.time)}</td></tr>`).join("")}</table>
+   ${L.length >= 2 ? `<details style="margin-top:6px"><summary>COMBINED REPORT (run 1 vs run 2, and every run)</summary><pre class="small" style="white-space:pre-wrap;margin:6px 0 0">${esc(combined())}</pre></details>` : `<p class="dim small" style="margin:6px 0 0">After your second run, a combined report compares the two.</p>`}
+  </div>
+  <div class="row"><button data-a="copy">COPY MY SUMMARY</button>${L.length >= 2 ? `<button data-a="copyall">COPY COMBINED REPORT</button>` : ""}<button class="small" data-a="clearruns">${view.confirmClear ? "CONFIRM: FORGET ALL MY RUNS ON THIS BROWSER" : "FORGET MY RUNS (shared computer)"}</button>${view.confirmClear ? `<button class="small" data-a="cancelclear">CANCEL</button>` : ""}<button data-a="again">PLAY AGAIN</button><span class="toast" id="copied"></span></div>
+  <pre class="small dim" style="white-space:pre-wrap;margin:0" id="sum">${esc(summary())}</pre></div>`;
+}
+
+// ---------- typewriter ----------
+const tw = { active: false, finish: null, timer: null };
+const FAST = /[?&]fast\b/.test(location.search);
+function typewrite() {
+  clearInterval(tw.timer); tw.active = false;
+  const els = [...document.querySelectorAll("#screen [data-tw]")];
+  if (!els.length || FAST || PREFS.instant) return;
+  const texts = els.map((e) => e.textContent);
+  els.forEach((e) => { e.textContent = ""; });
+  const gate = [...document.querySelectorAll("#screen .intents, #screen .cont, #screen .lbl")];
+  gate.forEach((g) => { g.style.visibility = "hidden"; });
+  let ei = 0, ci = 0;
+  tw.active = true;
+  const skip = document.createElement("button");
+  skip.className = "small"; skip.dataset.a = "twskip"; skip.textContent = "SHOW ALL TEXT";
+  const host = els[0].closest(".box") || els[0].parentNode;
+  host.parentNode.insertBefore(skip, host.nextSibling);
+  skip.focus({ preventScroll: true });
+  tw.finish = (noFocus) => {
+    clearInterval(tw.timer); tw.active = false;
+    els.forEach((e, k) => { e.textContent = texts[k]; });
+    gate.forEach((g) => { g.style.visibility = ""; });
+    skip.remove();
+    if (noFocus) return;
+    const f = document.querySelector("#screen [data-focus]") || document.querySelector("#screen .intents button");
+    if (f) f.focus({ preventScroll: true });
+  };
+  tw.timer = setInterval(() => {
+    for (let n = 0; n < 2; n++) {
+      if (ei >= els.length) { tw.finish(); return; }
+      ci++; els[ei].textContent = texts[ei].slice(0, ci);
+      if (ci >= texts[ei].length) { ei++; ci = 0; }
+    }
+  }, 44);
+}
+
+// ---------- events ----------
+document.addEventListener("click", (ev) => {
+  if (tw.active && !(ev.target.closest && ev.target.closest('[data-a="mute"]'))) { tw.finish(); return; }
+  const b = ev.target.closest("[data-a]");
+  if (!b) return;
+  const a = b.dataset.a, st = FLOW[S.i];
+  switch (a) {
+    case "mute": muted = !muted; b.textContent = muted ? "SOUND OFF" : "SOUND ON"; b.setAttribute("aria-pressed", String(!muted)); say(muted ? "Sound off" : "Sound on"); break;
+    case "start": beep(880, 0.1); S.t0 = Date.now(); next(); break;
+    case "narr": beep(520, 0.03); if (page < view.pages - 1) { page++; render(); } else next(); break;
+    case "intent": pickIntent(b.dataset.id); break;
+    case "next": beep(520, 0.03); next(); break;
+    case "mon": S.monChoice = b.dataset.v; if (S.monChoice !== "sort") S.monLeft = violations(S.grid).length; next(); break;
+    case "tile": tileClick(+b.dataset.k); break;
+    case "autosort": autoSort(); break;
+    case "reveal": view.reveal = true; render(); break;
+    case "doc": view.doc = +b.dataset.k; render(); break;
+    case "sp1": { const x = PARTS.find((q) => q[0] === b.dataset.v); if (x[0] === "reed") { view.stage = 2; view.msg = ""; beep(880); } else { S.specErrors++; view.msg = x[2]; beep(180, 0.12); } render(); break; }
+    case "sp2": { const x = LIFE.find((q) => q[0] === b.dataset.v); if (x[0] === "m8") { view.stage = 3; view.msg = ""; beep(880); } else { S.specErrors++; view.msg = x[2]; beep(180, 0.12); } render(); break; }
+    case "sp3": S.check = b.dataset.v; if (S.check === "pro") integ(1, "Checked your analysis with a qualified engineer (Thu)"); view.stage = 4; render(); break;
+    case "sp4": S.spec = b.dataset.v; if (S.spec === "report") { S.report = true; cash(-450, "Independent engineer's report"); expose(1, "A leaked FridgeCo manual on your laptop", "latent", "leak"); view.stage = 5; render(); break; } if (S.spec === "sent") expose(2, "Told FridgeCo you hold its confidential manual", "out", "leak"); else expose(1, S.spec === "jo" ? "A reporter knows you hold a leaked manual" : "A leaked FridgeCo manual on your laptop", "latent", "leak"); view.stage = 5; render(); break;
+    case "swapmode": view.swapMode = !view.swapMode; view.sel = -1; render(); break;
+    case "fleave": fridgeDone(); break;
+    case "fdone": fridgeDone(); break;
+    case "t1": if (b.dataset.v === "ok") { view.stage = 2; view.msg = "Good. Within plus or minus one degree is a working probe."; beep(880); render(); } else tWrong("No probe reads perfectly. Within plus or minus one degree of 0 and 100 is the standard check."); break;
+    case "t2": { const v = parseFloat($("#off").value); if (Math.abs(v - 3) < 0.11) { view.stage = 3; view.msg = "Three degrees. Your display has been lying to you all week."; beep(880); render(); } else tWrong("The probe is in the food. The display isn't. True minus display: 9.4 minus 6.4."); break; }
+    case "t3": { const k = +b.dataset.k; if (k === 1) { view.stage = 4; view.msg = "Monday at three in the afternoon. 8.4 °C. That's when this started."; addClue("corrected"); addClue("history"); beep(880); render(); } else tWrong(k === 0 ? "7.8 true. Still under 8. Look later." : "Already above 8 by then. When did it FIRST go over?"); break; }
+    case "t4": view.calls[+b.dataset.k] = b.dataset.v; say((b.dataset.v === "keep" ? "Keep: " : "Bin: ") + STOCK[+b.dataset.k][0]); if (view.wrong) delete view.wrong[+b.dataset.k]; render(); break;
+    case "t4go": {
+      const wrong = STOCK.map((s, k) => [s, k]).filter(([s, k]) => view.calls[k] !== s[2]);
+      if (wrong.length === 0) { view.stage = 5; view.msg = ""; beep(990, 0.15); cash(-310, "Binned stock"); if (S.prep > 0) { cash(-250, "More stock binned: raw juices on ready-to-eat food"); flash = "BANK -£560: binned stock, made worse by the unsorted fridge"; } render(); }
+      else { const unset = wrong.filter(([s, k]) => !view.calls[k]); if (unset.length) { view.msg = "Make a call on every item, please."; render(); } else { view.wrong = {}; wrong.forEach(([s, k]) => { view.wrong[k] = true; }); tWrong(wrong.length + " of your calls " + (wrong.length > 1 ? "are" : "is") + " wrong, marked in red. " + wrong.map(([s]) => s[0].toUpperCase() + ": " + s[3]).join(" ")); } }
+      break;
+    }
+    case "e1": {
+      view.tl = TL.map((e, k) => $("#tl" + k).value);
+      const wrong = TL.filter((e, k) => view.tl[k] !== String(e[1]));
+      if (view.tl.some((v) => v === "")) { view.msg = "Give every event a month."; render(); }
+      else if (!wrong.length) { view.stage = 2; view.msg = "February: FridgeCo knew. March: your compressor started failing. May: the fan. Their excuse comes three months after their own bulletin. Now prove it."; beep(880); render(); }
+      else { S.evErrors++; view.msg = wrong.map((e) => e[2]).join(" "); beep(180, 0.12); render(); }
+      break;
+    }
+    case "e2": view.sel[b.dataset.id] = !view.sel[b.dataset.id]; render(); break;
+    case "e2go": {
+      const picked = EVID.filter((c) => view.sel[c.id]);
+      const badc = picked.filter((c) => !c.ok);
+      if (picked.length === 3 && badc.length === 0) { view.stage = 3; beep(990, 0.15); render(); }
+      else { S.evErrors++; view.msg = badc.length ? badc.map((c) => c.why).join(" ") : picked.length < 3 ? "Not enough. I need three solid pieces." : "Too many. Three that prove it, no padding."; beep(180, 0.12); render(); }
+      break;
+    }
+    case "copy": navigator.clipboard && navigator.clipboard.writeText(summary()).then(() => { $("#copied").textContent = "COPIED."; }, () => { $("#copied").textContent = "Select the text below and copy it."; }); break;
+    case "copyall": navigator.clipboard && navigator.clipboard.writeText(combined()).then(() => { $("#copied").textContent = "COPIED."; }, () => { $("#copied").textContent = "Open the combined report and copy it."; }); break;
+    case "cancelclear": view.confirmClear = false; render(); break;
+    case "clearruns": if (!view.confirmClear) { view.confirmClear = true; render(); say("Press again to confirm. This deletes every saved run on this browser."); break; } try { localStorage.removeItem("coldchain_log"); localStorage.removeItem("coldchain_played"); localStorage.removeItem("coldchain_last"); } catch (e) {} S = fresh(); S.i = -1; next(); break;
+    case "again": S = fresh(); S.i = -1; next(); S.t0 = Date.now(); break;
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  if (tw.active) {
+    if (ev.key === "Tab") { tw.finish(true); return; }
+    if (["Shift", "Control", "Alt", "Meta"].includes(ev.key)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); tw.finish(); return;
+  }
+  if (ev.target && ev.target.tagName === "INPUT") { if (ev.key === "Enter") { const b = document.querySelector('[data-a="t2"]'); if (b) b.click(); } return; }
+  if (/^[1-9]$/.test(ev.key) && PREFS.keys && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !(ev.target && /^(SELECT|TEXTAREA)$/.test(ev.target.tagName))) {
+    const bs = [...document.querySelectorAll("#screen .intents button")];
+    const b = bs[+ev.key - 1];
+    if (b) { ev.preventDefault(); b.click(); }
+  } else if (ev.key === "Enter" && ev.target === document.body) {
+    const c = document.querySelector("#screen .cont"); if (c) c.click();
+  }
+});
+document.addEventListener("input", (ev) => { if (ev.target.id === "off") view.off = ev.target.value; });
+document.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (/^tl\d$/.test(t.id || "")) { view.tl = view.tl || []; view.tl[+t.id.slice(2)] = t.value; }
+  if (t.id === "optInstant") { PREFS.instant = t.checked; savePrefs(); if (tw.active) tw.finish(); }
+  if (t.id === "optKeys") { PREFS.keys = t.checked; savePrefs(); render(); }
+  if (t.id === "optAssist") { PREFS.assist = t.checked; savePrefs(); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.matches && ev.target.matches("tr[data-a]")) { ev.preventDefault(); ev.target.click(); }
+});
+
+// expose for testing
+$("#optInstant").checked = PREFS.instant; $("#optKeys").checked = PREFS.keys; $("#optAssist").checked = PREFS.assist;
+window.__cc = { get S() { return S; }, FLOW, violations, ENDINGS };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+/* the works day. The clocks on the wall run twelve times as fast as yours, so a day and a night take two hours and a shift takes forty minutes */
+import * as T from 'three';
+import { U, air } from './kit.js';
+export const RATE = 12, DAWN = 8 * 60, OFF = 16 * 60, SHUT = 17 * 60, BED = 23.5 * 60;
+export const clockText = m => `${Math.floor(m / 60) % 24}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const C = h => new T.Color(h), WHITE = C('#ffffff'); let set = false; // the palette is chosen after this file loads, so the day's own colours are read on first use
+/* hour, how much light is left outside, the sky at the top, at the bottom, the fog, the sun's colour, how strong it is, where it comes from, and the light from all round */
+const D = [-.5, .74, .46], UP = [-.12, 1, .16], N = ['#46557f', '#060b1a', '#16223a', '#131d31', '#ffe9c4', 1.75, UP, 1.3], DAY_ = [null, null, null, null, null, 2.75, D, 1.75];
+const KEYS = [[0, ...N], [5.6, ...N], [6.8, '#8f8490', '#6f8fb8', '#f2c9a8', '#d9c4b6', '#ffd9ae', 2.1, [-.7, .6, .4], 1.55], [8, ...DAY_], [15.6, ...DAY_], [17.6, '#e0a57e', '#6d87b0', '#f4b27a', '#e2b394', '#ffb676', 2.4, [-.8, .42, .42], 1.6], [19, '#7a7894', '#26355c', '#8a6675', '#4d4c66', '#ffd9a8', 1.9, [-.4, .85, .3], 1.4], [20.5, ...N], [24, ...N]];
+const tones = () => { set = true; const d = [WHITE, air.top.clone(), air.hor.clone(), air.fog.clone(), air.sun.clone()]; for (const k of KEYS) for (let i = 1; i < 6; i++) k[i] = k[i] === null ? d[i - 1] : C(k[i]); };
+const mix = (a, b, t) => a + (b - a) * t;
+export function light(m, { scene, sun, hemi, SUN }) { if (!set) tones(); const h = m / 60 % 24; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++; const a = KEYS[i], b = KEYS[i + 1], t = (h - a[0]) / (b[0] - a[0]);
+  U.uNight.value.copy(a[1]).lerp(b[1], t); U.uTop.value.copy(a[2]).lerp(b[2], t); U.uHor.value.copy(a[3]).lerp(b[3], t); scene.fog.color.copy(a[4]).lerp(b[4], t); sun.color.copy(a[5]).lerp(b[5], t); sun.intensity = mix(a[6], b[6], t); SUN.set(...a[7].map((v, j) => mix(v, b[7][j], t))).normalize(); hemi.intensity = mix(a[8], b[8], t); }
+/* a clock you can read from the far end of the hall */
+export function wallClock(scene, builder, picture, font, x, y, z, ry, r = .66) { const g = new T.Group(); g.add(builder().cyl(r + .06, r + .06, .1, 0, 0, -.02, 'iron', 40, 'z').mesh()); const face = picture(r * 2, r * 2, 260, c => { c.clearRect(0, 0, r * 2, r * 2); c.fillStyle = '#fbf8ee'; c.beginPath(); c.arc(r, r, r, 0, 7); c.fill(); c.fillStyle = '#22303a'; c.textAlign = 'center'; for (let i = 0; i < 60; i++) { c.save(); c.translate(r, r); c.rotate(i * Math.PI / 30); c.fillRect(i % 5 ? -.006 : -.014, -r * .96, i % 5 ? .012 : .028, i % 5 ? .04 : .08); c.restore(); } font(c, 800, r * .25); for (let i = 1; i < 13; i++) { const a = i * Math.PI / 6; c.fillText(String(i), r + Math.sin(a) * r * .7, r - Math.cos(a) * r * .7 + r * .09); } font(c, 700, r * .1); c.fillText('DUNMORRA', r, r * .72); });
+  face.material.transparent = true; face.position.z = .035; g.add(face); const hand = (l, w, d, c) => { const h = new T.Group(); h.add(builder().box(w, l, .012, 0, l / 2 - .09, d, c, { c: .003 }).mesh()); g.add(h); return h; }, H = hand(r * .62, .055, .055, 'iron'), M = hand(r * .92, .036, .07, 'iron'); g.add(builder().cyl(.045, .045, .03, 0, 0, .075, 'red', 14, 'z').mesh()); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+  return m => { H.rotation.z = -m / 720 * Math.PI * 2; M.rotation.z = -m / 60 * Math.PI * 2; }; }
